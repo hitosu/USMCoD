@@ -19,7 +19,7 @@ export function hunt(clicks,restarts,rounds,table=prices){
      if(random()<.4)candidate.limits[j]=Math.min(10,Math.max(1,candidate.limits[j]+(random()<.5?1:-1)))
     }
     if(random()<.25){
-     const key=['buffer','relay','controller','bridge','pipe','ai','power','seller'][Math.floor(random()*8)]
+     const key=['buffer','storage','extractor','bridge','split','ai','power','seller'][Math.floor(random()*8)]
      candidate[key]=!candidate[key]
     }
    }

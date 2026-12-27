@@ -1,6 +1,6 @@
 import {coins} from './coins.js?v=23'
-import {t,locale,language,formatMessage} from './i18n.js'
-import {entries} from '../locales/journal.js'
+import {t,locale,language,formatMessage} from './i18n.js?v=29'
+import {entries} from '../locales/journal.js?v=3'
 import {journalNames} from './personnel-names.js'
 const limit=100
 const variants=entries[language]
@@ -72,7 +72,14 @@ export function historyFor(storage,key,valid=()=>true){
 }
 
 export function journalBooks(storage,key){
- const room=historyFor(storage,key+'.journal')
+ // Keep one copy of a briefing across reloads, including older plain-text entries.
+ const seen=new Set()
+ const room=historyFor(storage,key+'.journal',text=>{
+  if(!/^(CL-4RK|КЛ-4РК) · /.test(text))return true
+  if(seen.has(text))return false
+  seen.add(text)
+  return true
+ })
  // Store event keys so the facility history follows language changes.
  const eventKeys=['handedOver','supplyOnline','supplyOffline','payFull','payShort']
  const facility=historyFor(storage,key+'.facilityJournal',key=>eventKeys.includes(key))
@@ -130,8 +137,10 @@ export function setupJournal(key){
   dialog.showModal()
   list.scrollTop=0
  }
- function record(text){
-  const saved=room.add(text)
+ function record(text,args){
+  if(args?.topic&&room.events.some(e=>e.args?.topic===args.topic||e.text===text))return true
+  if(args?.resume&&room.events[0]?.args?.resume)return true
+  const saved=room.add(text,args)
   if(log===room&&dialog.open&&!document.hidden){
    const top=list.scrollTop===0
    list.prepend(row(log.events[0]))

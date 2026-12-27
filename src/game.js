@@ -1,31 +1,31 @@
-import {t as tr,locale,number,money,compact,language,saveLanguage} from './i18n.js?v=22'
+import {t as tr,locale,number,money,compact,language,saveLanguage} from './i18n.js?v=29'
 import {liftVoice} from './names.js?v=24'
 import {displayName as name} from './personnel-names.js'
 import {coins,coinHTML} from './coins.js?v=23'
-import {drops,amount,spot,skipReward} from './rewards.js?v=24'
+import {drops,amount,spot,skipReward} from './rewards.js?v=25'
 import {swing,fastPull,missedDrop,followDrop,remainingWalk,door,atDoor} from './carry.js?v=53'
 import {obstacles,workplace} from './paths.js?v=4'
 import {line,change,renderTip} from './tooltip.js?v=24'
-import {setupJournal,overflowLog,pickupNotes,logLine} from './journal.js?v=44'
-import {createSound} from './audio.js?v=59'
+import {setupJournal,overflowLog,pickupNotes,logLine} from './journal.js?v=48'
+import {createSound} from './audio.js?v=60'
 import {frameLoop} from './frames.js'
 import {roomSize,roomBackground} from './room-view.js'
 import {facility} from './map.js?v=46'
-import {statistics} from './performance.js?v=49'
-import {upgradePlan,RELAY,nextRelay,unlocked,belowStation,trainingEffect,hasVacancy,workingAt} from './lab.js?v=59'
-import {guide} from './guide.js?v=25'
+import {statistics} from './performance.js?v=52'
+import {upgradePlan,RELAY,nextRelay,unlocked,belowStation,trainingEffect,hasVacancy,workingAt} from './lab.js?v=63'
+import {guide} from './guide.js?v=32'
 import {badge,aiChip,instrument,bufferGauge} from './display.js?v=6'
 import {sockets,slotPanel} from './slots.js?v=3'
-import {maxSlots,staffing,artifactSpeed,lateGrowth,reserveLimit,reserveCount,reserveFull} from './lab.js?v=59'
-import {production,target as supplyTarget} from './grid.js?v=23'
-import {modules,price,tuition,hire,ARTIFACT,stage,canSell,quote,stats,trainingPlan,workerRank} from './lab.js?v=59'
-import {column,machineArt} from './machines.js?v=3'
+import {maxSlots,staffing,artifactSpeed,lateGrowth,reserveLimit,reserveCount,reserveFull} from './lab.js?v=63'
+import {production,target as supplyTarget} from './grid.js?v=24'
+import {modules,price,tuition,hire,ARTIFACT,stage,canSell,quote,stats,trainingPlan,workerRank} from './lab.js?v=63'
+import {column,machineArt} from './machines.js?v=4'
 import {sheet} from './sheets.js?v=3'
-import {salary,payroll,machineAI,passInterval,passLifetime,passAge,eligibleShift,shiftCount,passOffers,shiftOffer,activeShift,rarities} from './economy/model.mjs?v=20'
-import {station,tapCooldown,overtimeInfo} from './economy/play.mjs?v=20'
-import {courseQuote} from './lab.js?v=59'
-import {backup,readBackup} from './backup.js?v=2'
-import {clearance,clearanceTip,clearanceCard,effect,mentorTip,describeStation,stationControls,refreshStation,loadReport} from './shift.js?v=11'
+import {dischargeValue,salary,payroll,machineAI,passInterval,passLifetime,passAge,eligibleShift,shiftCount,passOffers,shiftOffer,activeShift,rarities} from './economy/model.mjs?v=23'
+import {station,tapCooldown,overtimeInfo} from './economy/play.mjs?v=24'
+import {courseQuote} from './lab.js?v=63'
+import {backup,readBackup} from './backup.js?v=4'
+import {clearance,clearanceTip,clearanceCard,effect,mentorTip,describeStation,stationNumbers,stationControls,refreshStation,loadReport} from './shift.js?v=30'
 window.shiftStartup?.('modules ready',{locale})
 const $=id=>document.getElementById(id)
 const room=$('room'),ctx=room.getContext('2d'),cursor=$('cursor'),hand=cursor.getContext('2d')
@@ -96,7 +96,6 @@ chooser.onclose=()=>{
 function passDetails(card,w,info){
  const title=tr(w.job===ARTIFACT?'artifact':modules[w.job][0])+' · '+tr('lv',{n:w.job===ARTIFACT?s.artifactLevel:s.levels[w.job]})
  const rows=[line('title',title),line('bonus',shiftDescription(info)),tr('shiftHow'+info.job)]
- if(info.job===7&&s.model.q[7]>=7&&s.model.q[9]&&s.model.q[6]&&s.model.protect)rows.push(tr('shiftBuffer'))
  rows.push(line('warning',tr('shiftLost')))
  card.setAttribute('aria-description',rows.map(row=>row.text??row).join(' '))
  function showDetails(){
@@ -233,12 +232,28 @@ function collectIcon(source){
 }
 function pickupObstacles(other=pass){
  const r=room.getBoundingClientRect()
- return [...controls,pop,other].filter(el=>!el.hidden).map(el=>{
+ return [...controls,pop,other,$('guide')].filter(el=>!el.hidden).map(el=>{
   const p=el.getBoundingClientRect()
-  const pad=Math.max(0,21*1200/r.width-30)
+  const pad=Math.max(0,30*1200/r.width-30,34*800/r.height-30)
   return {left:(p.left-r.left)*1200/r.width-pad,right:(p.right-r.left)*1200/r.width+pad,
    top:(p.top-r.top)*800/r.height-pad,bottom:(p.bottom-r.top)*800/r.height+pad}
  })
+}
+// Recheck existing drops only when a banner moves or the room changes size.
+let checkBanner=false
+const bannerResize=new ResizeObserver(()=>{checkBanner=true})
+bannerResize.observe($('guide'))
+bannerResize.observe(room)
+new MutationObserver(()=>{checkBanner=true}).observe($('guide'),{attributes:true,attributeFilter:['hidden','data-edge']})
+function clearBanner(el,other,item){
+ if(el.hidden)return
+ const b=$('guide').getBoundingClientRect(),p=el.getBoundingClientRect()
+ if(p.bottom+6<b.top||p.top-6>b.bottom||p.right<b.left||p.left>b.right)return
+ const pos=spot(boxes.concat(pickupObstacles(other)),people)
+ if(!pos)return
+ if(item)Object.assign(item,pos)
+ el.style.left=pos.x/12+'%'
+ el.style.top=pos.y/8+'%'
 }
 function updateLoot(t){
  if(chooser.open||s.model.pendingPass)return
@@ -246,6 +261,11 @@ function updateLoot(t){
  const ready=s.started&&!s.overview&&!drag&&!document.hidden&&!menu.open&&!$('journal').open&&!report.open&&!dashboard.dialog.open
  updatePass(ready)
  const item=loot.update(t,ready,boxes,people,m,s.energy,pickupObstacles)
+ if(checkBanner&&!$('guide').hidden){
+  clearBanner(pass,pickup)
+  if(item)clearBanner(pickup,pass,item)
+ }
+ checkBanner=false
  if(!item){pickup.hidden=true;return}
  if(pickup.hidden||pickup.expires!==item.expires){
   pickup.expires=item.expires
@@ -278,7 +298,7 @@ room.setAttribute('aria-label',tr('room'))
 const story=w=>tr('bio_'+w.gender+'_'+w.bio)
 const rank=w=>workerRank(w,m.aura,m.mentees)
 function compareModule(i,old,next){
- return [change(tr('performance'),effect(i,old.levels[i]),effect(i,next.levels[i]))]
+ return [change(tr('performance'),effect(i,old.levels[i],s.artifactLevel),effect(i,next.levels[i],s.artifactLevel))]
 }
 const sound=createSound(e=>{console.warn(e);journal.notice(tr('audioError'))})
 const play=sound.play
@@ -459,7 +479,9 @@ function art(n){
  }
  return tiers[i]
 }
-const assistant=guide(key,clerk,poses)
+const assistant=guide(key,clerk,poses,(text,topic)=>{
+ if(!record(text,{topic}))journal.notice(tr('noSave'))
+})
 const backdrop=document.createElement('canvas')
 backdrop.width=1200;backdrop.height=800
 const background=backdrop.getContext('2d')
@@ -608,7 +630,7 @@ function startEngine(save){
   console.warn('Starting local simulation',reason)
   show(tr('loadingLocal'))
   try{
-   const {attachSimulation}=await import('./worker.js?v=21')
+   const {attachSimulation}=await import('./worker.js?v=28')
    if(stopped)return
    const {port1,port2}=new MessageChannel()
    const detach=attachSimulation(port2)
@@ -618,7 +640,7 @@ function startEngine(save){
   }catch(error){startupError(error)}
  }
  try{
-  const worker=new Worker('src/worker.js?v=21',{type:'module'})
+  const worker=new Worker('src/worker.js?v=28',{type:'module'})
   worker.onerror=e=>{if(!s)fallback(e.message||'Worker failed to load')}
   bootTimer=setTimeout(()=>fallback('Worker startup timeout'),4500)
   initialize(worker)
@@ -706,8 +728,10 @@ engine.onmessage=({data})=>{
   return
  }
  const {event:{type,i,id},result}=data
+ const trained=type==='upgrade'&&result&&data.event.train
+  ?data.state.crew.filter(w=>w.job===i&&s.crew.some(old=>old.id===w.id&&old.level<w.level)).length:0
  const previous=stage(s||data.state)
- const hadFan=s?.model.fan
+ const hadFan=s?.model.fan,wasHot=s?.model.hot
  const wasFull=s&&s.energy>=m.max
  const earned=data.cues.revenue||0
  if(earned)overflow(earned)
@@ -784,7 +808,11 @@ engine.onmessage=({data})=>{
   }
   else renderReport()
  }
- if(type==='init')show(entry=logLine(save?'resume':'welcome'))
+ if(type==='init'){
+  const greeting=logLine(save?'resume':'welcome')
+  show(greeting)
+  if(save)entry=greeting
+ }
  if(type==='claimPass'){
   if(result){
    play('device')
@@ -848,11 +876,14 @@ engine.onmessage=({data})=>{
    }
    if(type==='trainAll')show(entry=logLine(i===null?'trainedRoom':'trainedTeam',{...result,sum:money(result.cost)}))
    if(type==='pause')show(entry=logLine(s.paused[i]?'pauseLog':'resumeLog',{module:tr(modules[i][0])}))
-   if(type==='upgrade'&&i===ARTIFACT)show(entry=logLine('logLevel',{name:tr('artifact'),n:s.artifactLevel}))
-   else if(type==='train'||type==='upgrade'){
-    const w=type==='train'&&s.crew.find(w=>w.id===id)
-    entry=logLine('logLevel',w?{name:name(w),n:rank(w)}:{name:tr(modules[i][0]),n:s.levels[i]})
-    show(tr('upgraded'))
+   if(type==='train'){
+    const w=s.crew.find(w=>w.id===id)
+    show(entry=logLine('logTraining',{name:name(w),n:w.level}))
+   }else if(type==='upgrade'){
+    const artifact=i===ARTIFACT
+    const title=tr(artifact?'artifact':modules[i][0])
+    entry=logLine(trained?'trainedUpgrade':'logLevel',{name:title,n:artifact?s.artifactLevel:s.levels[i],count:trained})
+    show(artifact||trained?entry:tr('upgraded'))
    }
   }else if(type!=='ability')show(entry=logLine('denied'))
  }
@@ -860,16 +891,16 @@ engine.onmessage=({data})=>{
  if(previous==='place'&&s.started)show(tr('firstDone'))
  const output=updateResources(data.summary)
  const facilitySaved=!s.handedOver||journal.updateFacility(output>0,type==='handover'&&result)
- if(entry&&!record(entry)||!saved||!facilitySaved)journal.notice(tr('noSave'))
+ if(entry&&!record(entry,type==='init'?{resume:true}:undefined)||!saved||!facilitySaved)journal.notice(tr('noSave'))
  if(s.overview){
   if(dashboard.dialog.open)refresh()
   return
  }
- if(!s.handedOver&&s.started&&(!forecast||forecast.output!==output)){
+ if(!s.handedOver&&s.started&&assistant.loadUnlocked&&(!forecast||forecast.output!==output)){
   forecast={output}
   updateGoal()
  }
- if(hadFan!==s.model.fan||previous!==current||!['hit','auto','lift'].includes(type))panel()
+ if(wasHot!==s.model.hot||hadFan!==s.model.fan||previous!==current||!['hit','auto','lift'].includes(type))panel()
  refresh()
  if(type==='auto')window.shiftStartup?.('tick')
 }
@@ -946,7 +977,7 @@ function updateView(){
  if(!s.handedOver)return
  report.close()
  focus=-1
- room.parentElement.parentElement.classList.toggle('overview',s.overview)
+ room.parentElement.parentElement.classList.toggle('overview',!!s.overview)
  room.tabIndex=s.overview?-1:0
  labDoor.hidden=!!s.overview
  facilityView.open(!!s.overview)
@@ -1140,7 +1171,7 @@ function panel(){
   if(available.length)list.insertAdjacentHTML('beforeend','<h4>'+tr('buy')+'</h4>')
   available.sort((a,b)=>price(a,0)-price(b,0)).forEach(i=>{
    const [title,cost]=modules[i]
-   const b=button(list,'<canvas width="46" height="46"></canvas><span>'+tr(title)+'<small>'+effect(i,1)+'</small></span><b>'+money(cost)+'</b>',()=>send('buy',i),'row',cost)
+   const b=button(list,'<canvas width="46" height="46"></canvas><span>'+tr(title)+'<small>'+effect(i,1,s.artifactLevel)+'</small></span><b>'+money(cost)+'</b>',()=>send('buy',i),'row',cost)
    b.dataset.buy=i
    machineIcon(b.firstChild.getContext('2d'),i,1)
   })
@@ -1205,6 +1236,16 @@ function reserveLounge(parent,people){
   parent.after(row)
  }
 }
+function returnViaDoor({id,job:i},handoff=false){
+ const w=s.crew.find(person=>person.id===id)
+ if(!w||!workingAt(w,i)||reserveFull(s))return
+ const {x,y}=people.find(p=>p.id===id)??workplace(i,w.slot)
+ const time=performance.now()
+ runs.set(id,{x,y,time,landed:time,exit:true,viaDoor:true})
+ engine.postMessage({type:'exit',id,i,viaDoor:true,release:true,handoff})
+ focus=-1
+ panel()
+}
 function workerCard(parent,w,local=false){
  const card=document.createElement('div')
  card.className='workerCard'
@@ -1234,9 +1275,9 @@ function workerCard(parent,w,local=false){
  b.append(label)
  if(s.started)training(card,w)
  if(local){
-  const back=button(card,'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M10 3 2 10l8 7v-5h5a4 4 0 0 1 4 4v4h3v-4a7 7 0 0 0-7-7h-5Z"/></svg>',()=>send('assign',-1,w.id))
+  const back=button(card,'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M10 3 2 10l8 7v-5h5a4 4 0 0 1 4 4v4h3v-4a7 7 0 0 0-7-7h-5Z"/></svg>',()=>returnViaDoor(w))
   back.dataset.release=w.id
-  if(reserveFull(s))back.dataset.count='0'
+  if(reserveFull(s)||w.running||w.held)back.dataset.count='0'
   back.setAttribute('aria-label',tr('release')+' · '+name(w))
  }
 }
@@ -1276,7 +1317,7 @@ function popup(operatorId){
   b.setAttribute('aria-expanded',String(focus===i))
  })
  pop.hidden=focus<0
- if(pop.hidden){tabStation=-1;return}
+ if(pop.hidden){tabStation=-1;pop.replaceChildren();return}
  const scroll=tabStation===focus?pop.querySelector('[role=tabpanel]:not([hidden])')?.scrollTop||0:0
  if(tabStation!==focus){activePage=0;tabStation=focus}
  if(operatorId!==undefined)activePage=2
@@ -1313,7 +1354,9 @@ function popup(operatorId){
  const [machine,breakdown,crew]=pages
  if(!artifact){
   const working=m.levels[i]
-  machine.innerHTML='<small>'+tr('effective',{n:working,max:n})+' · '+(s.paused?.[i]?tr('paused'):team[0]?.running?tr('returning'):working?effect(i,working,s.model.interval):tr('stopped'))+'</small>'
+  const summary=document.createElement('small')
+  machine.append(summary)
+  stationNumbers(summary,tr('effective',{n:working,max:n})+' · '+(s.paused?.[i]?tr('paused'):team[0]?.running?tr('returning'):working&&i===2&&s.model.hot?tr('thermalOff'):working?effect(i,working,s.artifactLevel):tr('stopped')),i)
   if(i===RELAY){
    const next=nextRelay(working)
    machine.insertAdjacentHTML('beforeend','<small class="perk">'+tr('relayNext',{next,left:next-working})+'</small><progress max="'+next+'" value="'+working+'"></progress>')
@@ -1329,8 +1372,15 @@ function popup(operatorId){
   stationUpgrade(actions,i).id='upgrade'
   stationControls(machine,s,i,button,send)
  }else{
-  machine.innerHTML='<small>'+tr('slotLegend')+'</small>'
-  if(n>=maxSlots)machine.insertAdjacentHTML('beforeend','<small class="perk">'+tr('slotMax',{bonus:m.artifactBonus})+'</small>')
+  const legend=document.createElement('small')
+  machine.append(legend)
+  stationNumbers(legend,tr('slotLegend'),i)
+  if(n>=maxSlots){
+   const perk=document.createElement('small')
+   perk.className='perk'
+   stationNumbers(perk,tr('slotMax',{bonus:m.artifactBonus}),i)
+   machine.append(perk)
+  }
   stationUpgrade(machine,i).id='slot'
  }
  breakdown.className='breakdown'
@@ -1338,6 +1388,15 @@ function popup(operatorId){
  renderTip(detail,[...describe(i),tr(title+'Tip'),inventionStory(i)])
  breakdown.append(detail)
  crew.className='personActions'
+ if(team.length)trainingButton(crew,i)
+ if(artifact)team.sort((a,b)=>a.slot-b.slot)
+ for(const w of team)workerCard(crew,w,true)
+ if(hasVacancy(s,i)){
+  const vacancy=document.createElement('div')
+  vacancy.className='vacantPost'
+  vacancy.textContent=tr('vacantPost')
+  crew.append(vacancy)
+ }
  if(!artifact&&machineAI(n)&&team.length&&!s.paused?.[i]){
   const ai=machineAI(n)
   const hint=document.createElement('small')
@@ -1353,22 +1412,10 @@ function popup(operatorId){
   group.className='handoffGroup'
   group.append(hint)
   crew.append(group)
-  const release=button(group,tr('handoff'),()=>{
-   const {id}=team[0]
-   const {x,y}=people.find(p=>p.id===id)??workplace(i)
-   const time=performance.now()
-   runs.set(id,{x,y,time,landed:time,exit:true,viaDoor:true})
-   engine.postMessage({type:'exit',id,i,viaDoor:true,handoff:true})
-   focus=-1
-   panel()
-  })
+  const release=button(group,tr('handoff'),()=>returnViaDoor(team[0],true))
   release.id='handoff'
   release.dataset.count=reserveFull(s)||team[0].running||team[0].held?'0':'1'
  }
- trainingButton(crew,i)
- if(artifact)team.sort((a,b)=>a.slot-b.slot)
- for(const w of team)workerCard(crew,w,true)
- if(hasVacancy(s,i))button(crew,tr('vacant')+' · '+tr('staff'),()=>$('staff').click()).id='pick'
  function selectPage(j){
   activePage=j
   pages.forEach((page,k)=>{
@@ -1393,8 +1440,14 @@ function popup(operatorId){
  }
 }
 window.addEventListener('resize',()=>{if(s&&!document.hidden)popup()})
+const showingVacancy=()=>focus>=0&&activePage===2&&pop.querySelector('.vacantPost')
 for(const tab of tabs){
- $(tab).onclick=()=>{activeTab=tab;focus=-1;list.scrollTop=0;panel()}
+ $(tab).onclick=()=>{
+  activeTab=tab
+  if(tab!=='staff'||!showingVacancy())focus=-1
+  list.scrollTop=0
+  panel()
+ }
  $(tab).onkeydown=e=>{
   if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
   e.preventDefault()
@@ -1454,7 +1507,7 @@ function stationShifts(i){
 }
 function stationInfo(i,compactTeam=false){
  const [title,...detail]=describe(i,compactTeam)
- const n=i===6?Math.floor(s.model.extra):i===5?(s.model.q[3]>=5?8:3):m.levels[i]
+ const n=i===6?Math.floor(dischargeValue(s.model)):i===5?(s.model.q[3]>=5?8:3):m.levels[i]
  const click=i!==ARTIFACT&&!compactTeam&&m.levels[i]?line('bonus',tr('tap'+i,{n})):null
  const cooldown=i!==ARTIFACT&&tapCooldown(s.model,i)
  const wait=cooldown&&line('warning',tr('tapCooldown',{left:(cooldown.left/10).toFixed(1),total:(cooldown.total/10).toFixed(1)}))
@@ -1468,7 +1521,7 @@ function explain(el){
   const after=stats({...s,crew:s.crew.filter(w=>w.job!==focus)})
   return [line('title',tr(modules[focus][0])),tr('handoffTip'),
    line(ai<from?'warning':'base',tr('workingStage')+' '+from+' → '+ai),
-   focus===1?change(tr('storageLabel'),number(Math.floor(m.max))+' E',number(Math.floor(after.max))+' E'):change(tr('performance'),effect(focus,from),effect(focus,ai)),
+   focus===1?change(tr('storageLabel'),number(Math.floor(m.max))+' E',number(Math.floor(after.max))+' E'):change(tr('performance'),effect(focus,from,s.artifactLevel),effect(focus,ai,s.artifactLevel)),
    line('warning',tr('bonusLocal')+' +'+number(Math.floor(m.bonus[focus]*100)/100)+'% → 0%'),
    tr('handoffReturn'),reserveFull(s)?line('warning',tr('reserveFull')):null]
  }
@@ -1511,7 +1564,7 @@ function explain(el){
  }
  if(b?.dataset.buy!==undefined){
   const i=+b.dataset.buy
-  return [line('title',tr(modules[i][0])+' · '+money(+b.dataset.cost)),tr(modules[i][0]+'Tip'),line('base',tr('buyTip',{sum:money(hire(s))})),priceTip,inventionStory(i)]
+  return [line('title',tr(modules[i][0])+' · '+money(+b.dataset.cost)),tr(modules[i][0]+'Tip'),line('base',tr('buyTip')),priceTip,inventionStory(i)]
  }
  if(b?.dataset.worker!==undefined)return workerTip(s.crew.find(w=>w.id===+b.dataset.worker))
  if(b?.id==='trainAll'||b?.id==='trainRoom'||b?.dataset.team!==undefined)return +b.dataset.count?[tr(b.id==='trainRoom'?'trainRoomTip':'trainAllTip',{count:b.dataset.count,sum:money(+b.dataset.cost)}),priceTip]:tr('teamReady')
@@ -1534,7 +1587,7 @@ function explain(el){
     if(from!==to)rows.push(...compareModule(i,m,after))
     const bonus=n=>number(Math.floor(n*100+1e-8)/100)+'%'
     if(m.bonus[i]!==after.bonus[i])rows.push(change(tr('bonusLocal'),bonus(m.bonus[i]),bonus(after.bonus[i])))
-    if(i!==RELAY)for(const threshold of [3,5,7,10]){
+    if(![RELAY,6,0].includes(i))for(const threshold of [3,5,7,10]){
      if(from<threshold&&threshold<=to&&!(station[i]===9&&threshold===5))
       rows.push(line('bonus',tr('mentorSkill'+station[i]+'_'+threshold)))
     }
@@ -1550,7 +1603,7 @@ function explain(el){
   case 'globalMenu':return tr('globalMenuTip')
   case 'sound':return tr('soundTip')
   case 'actions':return b.disabled?line('warning',tr('lockedActions')):tr('actionsTip')
-  case 'staff':case 'pick':return b.disabled?line('warning',tr('lockedStaff')):tr('staffTip')
+  case 'staff':return b.disabled?line('warning',tr('lockedStaff')):tr('staffTip')
   case 'hire':return reserveFull(s)?tr('reserveFull'):[tr('hireTip',{sum:money(hire(s))}),priceTip]
   case 'slot':return artifactUpgrade()
   case 'pause':return tr(s.paused?.[focus]?'unpauseTip':'pauseTip')
@@ -1569,15 +1622,11 @@ function explain(el){
    return [upgradeTip,trainingTip,...stationShifts(i),tr(modules[i][0]+'Tip'),ai&&change(tr('aiLabel'),ai,machineAI(n+1)),...working,line('base',tr('atRated')),...compareModule(i,{levels:s.levels},{levels}),late(n),priceTip]
   }
  }
- if(el.closest('strong,.meter'))return [line('title',number(s.energy)+' / '+number(m.max)),m.auto?tr('overflowTip',{n:m.fee}):tr('energyTip')]
+ if(el.closest('strong,.meter'))return [line('title',number(s.energy)+' / '+number(m.max)),m.auto?tr(m.sellerAdjustment>0?'surplusPremiumTip':m.sellerAdjustment===0?'noFeeTip':'overflowTip',{n:Math.abs(m.sellerAdjustment)}):tr('energyTip')]
  if(el.closest('#cash'))return [line('title',money(Math.floor(s.money))),line('price',tr('wageTotal',{n:payroll(s.model)})),tr('cashTip')]
  if(el.closest('#rate'))return [line('title',tr('energyRate',{n:displayedOutput})),tr(s.overview?'facilityRateTip':'rateTip')]
  if(el.closest('#object'))return tr(s.overview?'siteTitle':'objectTip')
  if(el.closest('#message'))return tr(s.overview?'facilityLogTip':'messageTip')
- if(el.closest('.personActions')){
-  const w=s.crew.find(w=>w.job===focus)
-  return w?workerTip(w):tr('staffTip')
- }
  if(el.closest('#popup')&&focus>=0)return ''
  if(el.closest('summary'))return tr('categoryTip')
  if(el.closest('#list'))return activeTab==='upgrades'?tr('upgradesTip'):activeTab==='staff'?tr(el.closest('#duty')?'dutyTip':reserveFull(s)?'reserveFull':'reserveTip',{max:reserveLimit}):tr(s.started?'shopTip':'goal')
@@ -1611,7 +1660,7 @@ function liftWorker(){
  drag.lifted=true
  try{document.documentElement.setPointerCapture(drag.pointerId)}catch{}
  if(activeTab!=='staff')$('staff').click()
- else if(focus>=0){focus=-1;popup()}
+ else if(focus>=0&&!showingVacancy()){focus=-1;popup()}
  room.parentElement.classList.add('dragging')
  runs.delete(drag.id)
  landings.delete(drag.id)
@@ -1636,7 +1685,7 @@ function move(e){
  if(!s)return
  if(e.pointerType!=='touch'&&cursor.dataset.painted)document.body.classList.add('ready')
  const el=document.elementFromPoint(pointer.x,pointer.y)
- hover=el===room?target(e):-1
+ hover=el===room?target(e):drag&&el?.closest('.vacantPost')?focus:-1
  roomWorker=el===room?workerAt(e)?.id:undefined
  overWorker=!!el?.closest('[data-worker]')||roomWorker!==undefined
  if(drag&&!drag.lifted&&Math.hypot(pointer.x-drag.x,pointer.y-drag.y)>=(drag.touch?10:6))liftWorker()
@@ -1803,13 +1852,14 @@ function sprite(img,x,y,size,display){
  const height=size*img.height/img.width
  const left=Math.round(x-size/2),top=Math.round(y-size/2)+size-height
  ctx.drawImage(img,left,top,size,height)
+ if(display===6)bufferGauge(ctx,x,y,size,s.model.layers,10,badgeScale)
  if(display===8)bufferGauge(ctx,x,y,size,s.model.buf,s.model.limit,badgeScale)
  if(display===2||display===4){
   ctx.save()
   ctx.translate(left,top)
   ctx.scale(size/img.width,size/img.width)
   const r=s.model
-  instrument(ctx,img,tier(s.levels[display]),display===2?r.heat:r.cells,
+  instrument(ctx,img,tier(s.levels[display]),display===2?(r.hot?Math.ceil(r.heat):Math.floor(r.heat)):r.cells,
    display===2?undefined:r.q[5]>=7?200:100,badgeScale>1)
   ctx.restore()
  }
@@ -1998,7 +2048,8 @@ function draw(t){
   if(!s.levels[i])return
   const on=m.levels[i]>0
   const level=s.levels[i]
-  const working=on&&(column(i)>=0||i===RELAY||i===1&&s.energy>0||t<activity[i])
+  const cooling=i===2&&s.model.hot
+  const working=on&&!cooling&&(column(i)>=0||i===RELAY||i===1&&s.energy>0||t<activity[i])
   anchor(x,y)
   if(hover===i&&Number.isNaN(previewWorker)){
    glow(x,y,130,blocked?'#ff523d99':'#51ffc882')
@@ -2012,6 +2063,7 @@ function draw(t){
   const ai=on&&machineAI(level)&&!s.crew.some(w=>workingAt(w,i))?machineAI(level):0
   ranks.push([level,x,y+(30+tier(level)*.5)/sy,false,i,ai])
   if(hover===i&&blocked)label(tr('noSlot'),x,y+88,'#ff9988')
+  else if(on&&cooling)label(tr('tapFreeze'),x,y+88,'#8defff')
   else if(!on)label(tr(stationStatus(i)),x,y+88,'#ffbc81')
  })
  people=[]

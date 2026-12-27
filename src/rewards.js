@@ -29,7 +29,7 @@ export function schedule(random=Math.random){
  }
 }
 export function amount(m,share=1){
- const value=Math.max(3,rewardSeconds*m.rate*(m.unit+m.res/5+m.cap))
+ const value=Math.max(3,rewardSeconds*(m.rate*(m.unit+m.res/5+m.cap)+(m.extract??0)))
  return 2*Math.max(1,Math.round(value*share))
 }
 

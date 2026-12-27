@@ -1,8 +1,8 @@
-import {fresh,restore,act,stage,canSell} from './lab.js?v=59'
-import {action,advanceRoom,metrics,rebuild,sync,testRoom} from './economy/play.mjs?v=20'
-import {amount,skipReward} from './rewards.js?v=24'
-import {claimPass,skipPass,redeemPass,paydayMs,payroll,payStaff} from './economy/model.mjs?v=20'
-import {productionLog} from './production-log.js'
+import {fresh,restore,act,stage,canSell} from './lab.js?v=63'
+import {action,advanceRoom,metrics,rebuild,sync,testRoom} from './economy/play.mjs?v=24'
+import {amount,skipReward} from './rewards.js?v=25'
+import {machineAI,claimPass,skipPass,redeemPass,paydayMs,payroll,payStaff} from './economy/model.mjs?v=23'
+import {productionLog} from './production-log.js?v=4'
 
 let endpoint
 let s,log,last,next,timer,hidden,arrivals=[],cues={}
@@ -18,15 +18,15 @@ function profile(){
  return {output:(sample.model.made-made-(sample.model.waste-waste))/sampleSeconds,income:(sample.money-cash)/sampleSeconds}
 }
 function measure(fn,manual=false,gift=false){
- const r=s.model,{made,waste,cash}=r
+ const r=s.model,{made,waste,cash,extracted,discharged}=r
  const result=fn()
  const produced=r.made-made-(r.waste-waste),paid=r.cash-cash
  if(produced||paid){
   const m=metrics(s)
-  log.record(s,m,{stored:produced,overflow:0,paid,hits:gift?0:1,boosted:+r.cap,resonant:+(r.time<r.end)},manual)
+  log.record(s,m,{stored:produced,overflow:0,paid,hits:gift?0:1,extracted:r.extracted-extracted,discharged:r.discharged-discharged},manual)
   if(!manual&&produced)cues.worker=true
   if(paid>0){cues.revenue=(cues.revenue||0)+paid;cues.converter=true}
-  if(produced)Object.assign(cues,{amp:true,wheel:true,capacitor:r.cap,resonance:m.pulse>1,battery:r.e>=r.max})
+  if(produced)Object.assign(cues,{amp:!!r.amp&&!r.hot,extractor:r.extracted>extracted,capacitor:r.discharged>discharged,resonance:m.pulse>1,battery:r.e>=r.max})
  }
  return result
 }
@@ -119,7 +119,7 @@ function dispatch(data){
  const started=s.started
  if(type==='assign'){
   const prior=s.crew.find(w=>w.id===data.id)?.job
-  data.releasedAI=s.levels[prior]>=5&&prior!==data.i
+  if(data.i>=0&&prior!==data.i&&!s.paused?.[prior]&&machineAI(s.levels[prior]))data.aiPost=prior
  }
  const result=act(s,data)
  if(result){

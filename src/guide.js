@@ -1,10 +1,26 @@
 import {coins} from './coins.js?v=23'
-import {briefingDue,target} from './grid.js?v=23'
-import {t} from './i18n.js'
-import {RELAY,modules,stage,unlocked} from './lab.js'
-import {machineAI} from './economy/model.mjs'
+import {target,briefingDue} from './grid.js?v=24'
+import {t,number} from './i18n.js?v=29'
+import {ARTIFACT,modules,stage,stats,workingAt} from './lab.js?v=63'
+import {machineAI} from './economy/model.mjs?v=23'
 
-export function guide(key,frames,poses){
+// Compare real team configurations only at purchase time. A reassignment
+// forfeits overtime, so never recommend moving a boosted operator.
+export function ampTransfer(s,m){
+ if(!s.levels[2]||s.paused?.[2]||s.crew.some(w=>w.job===2||w.job<0))return null
+ const floor=n=>Math.floor(n*100+1e-8)/100
+ const before=floor(m.actual)
+ let best=null
+ for(const w of s.crew){
+  if(!workingAt(w,ARTIFACT)||s.model.crew.some(a=>a.id===w.id&&a.remaining))continue
+  const crew=s.crew.map(person=>person===w?{...person,job:2}:person)
+  const after=floor(stats({...s,crew}).actual)
+  if(after>(best?.after??before))best={worker:w,before,after}
+ }
+ return best
+}
+
+export function guide(key,frames,poses,record){
  const box=document.getElementById('guide'),face=box.querySelector('canvas')
  const g=face.getContext('2d'),copy=box.querySelector('p'),close=box.querySelector('button')
  const slot=key+'.guide',seen=new Set()
@@ -21,13 +37,22 @@ export function guide(key,frames,poses){
   if(topic)mark(topic)
  }
  close.onclick=hide
- function say(id,params={}){
-  if(topic===id)return
+ function say(id,params={},station){
+  // Leave the relevant station clear. For central targets, keep the door accessible.
+  const edge=(modules[station]?.[3]??400)>400?'top':'bottom'
+  if(topic===id){
+   if(!box.hidden&&box.dataset.edge!==edge)box.dataset.edge=edge
+   return
+  }
   if(topic)hide()
   topic=id
   if(!id||seen.has(id))return
+  box.dataset.edge=edge
+  const text=t('guide_'+id,{goal:target,...params})
+  coins(copy,text)
+  copy.parentElement.scrollTop=0
   box.hidden=false
-  coins(copy,t('guide_'+id,{goal:target,...params}))
+  record(t('clerkName')+' — '+text,id)
   since=performance.now()
  }
  function update(s,m,event,result){
@@ -36,36 +61,44 @@ export function guide(key,frames,poses){
    say('hold')
    return
   }
+  if(topic==='ampTransfer'&&!box.hidden&&result&&['lift','hire','assign','upgrade','train','pause'].includes(event.type))hide()
+  if(event.type==='buy'&&event.i===2&&result&&!seen.has('ampTransfer')){
+   const move=ampTransfer(s,m)
+   if(move){
+    say('ampTransfer',{before:number(move.before),after:number(move.after)},2)
+    return
+   }
+  }
   if(s.model&&result&&event.type==='upgrade'&&!seen.has('ai')){
    const level=s.levels[event.i]
    const ai=machineAI(level)
    if(ai&&!machineAI(level-1)){
-    say('ai',{machine:t(modules[event.i][0]),rank:ai})
+    say('ai',{machine:t(modules[event.i][0]),rank:ai},event.i)
     return
    }
   }
-  if(topic==='ai'&&!box.hidden&&performance.now()-since<6500)return
-  if(briefingDue(m,s.energy)&&!seen.has('load')){
-   say('load')
+  if(['ai','commission','capacitor','extractor','stabilizer'].includes(topic)&&!box.hidden&&performance.now()-since<6500&&event.type!=='buy')return
+  if(!s.handedOver&&briefingDue(s.model)&&!seen.has('commission')&&topic!=='commission'){
+   say('commission')
    return
   }
   if(event.type==='init'){
-   if(!s.levels[RELAY]&&unlocked(s,RELAY))say('relay')
-   else if(!s.levels.some(Boolean))say('shop')
+   if(!s.levels.some(Boolean))say('shop')
    return
   }
   if(!result||['auto','hit','settle'].includes(event.type))return
-  if(s.model&&event.type==='assign'&&event.i>=0&&event.releasedAI){say('move');return}
+  if(event.type==='assign'&&event.aiPost!=null){
+   say('move',{machine:t(modules[event.aiPost][0]),destination:t(event.i===ARTIFACT?'artifact':modules[event.i][0])},event.i)
+   return
+  }
   if(event.type==='buy'){
-   if(event.i===RELAY)say('broadcast')
-   else if(unlocked(s,RELAY))say('relay')
-   else say('operator')
+   if([0,6,8].includes(event.i))say(modules[event.i][0],{},event.i)
+   else say('operator',{},event.i)
   }else if(event.type==='assign'){
    if(!s.levels.some(Boolean))say('shop')
    else if(m.aura)say('signal')
-   else if(event.i>=0)say('controls')
-  }else if(event.type==='train'&&m.bonus.some(Boolean))say('skill')
-  else if(event.type==='upgrade'&&event.i===RELAY)say('steps')
+   else if(event.i>=0)say('controls',{},event.i)
+  }else if(event.type==='train'&&m.bonus.some(Boolean))say('skill',{},s.crew.find(w=>w.id===event.id)?.job)
   else if(event.type==='sell'&&!s.levels.some(Boolean))say('training')
   else if(event.type==='hire'&&topic==='operator')hide()
  }
@@ -82,5 +115,5 @@ export function guide(key,frames,poses){
   g.clearRect(0,0,face.width,face.height)
   g.drawImage(next,0,0,face.width,face.height)
  }
- return {update,animate,get loadUnlocked(){return topic==='load'||seen.has('load')}}
+ return {update,animate,get loadUnlocked(){return topic==='commission'||seen.has('commission')}}
 }

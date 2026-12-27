@@ -1,27 +1,31 @@
 import {displayName} from './personnel-names.js'
-import {t,number,compact,numberFormatter} from './i18n.js'
+import {t,number,compact,numberFormatter} from './i18n.js?v=29'
 import {line,change,renderTip} from './tooltip.js'
-import {modules,ARTIFACT,price} from './lab.js'
-import {metrics,station,requirement,available,testRoom,salesQuote} from './economy/play.mjs'
-import {mentorSlots,mentorTargets,mentoredIds,configure,skillRanks,machineAI,capacity,heatPerLevel,heatPerClick,pulse,checks,buffers,val,valvePower,blockBonus,recoveryBonus,capacitorYield} from './economy/model.mjs'
+import {modules,ARTIFACT,price} from './lab.js?v=63'
+import {metrics,station,requirement,available,testRoom,salesQuote} from './economy/play.mjs?v=24'
+import {sellerAdjustment,mentorSlots,mentorTargets,mentoredIds,configure,skillRanks,machineAI,capacity,heatPerLevel,heatPerClick,pulse,buffers,val,valvePower,blockBonus,extraction,layerGrowth,dischargeValue} from './economy/model.mjs?v=23'
 
 const fmt=numberFormatter({maximumFractionDigits:2,roundingMode:'floor'})
-export function effect(i,n,interval){
+export function effect(i,n,monolith=1){
  if(!n)return '—'
  switch(i){
-  case 0:return t('intervalLabel')+' '+(interval??Math.max(1,Math.ceil(checks[Math.min(10,n)]*.95**Math.max(0,n-10))))/10+' '+t('secondsUnit')+' · '+t('recoveryCut',{n:fmt(recoveryBonus(n))})
+  case 0:return '+'+compact(extraction(n,monolith))+' E/s'
   case 1:return '+'+compact(capacity[Math.min(10,n)]*1.2**Math.max(0,n-10))+' E · +'+5*Math.min(n,10)+'%'
   case 2:return '+'+n+' '+t('powerPer')
   case 3:return '−'+n*heatPerLevel+' '+t('coolPer')
   case 4:return '×'+fmt(val(pulse,n,.1))
-  case 5:return t('feeLabel')+' '+number(100*2**-n)+'%'+(n>=3?' · '+t('blockPay',{n:blockBonus(n)}):'')
-  case 6:return '+'+capacitorYield(n)+' '+t('powerPer')
+  case 5:{
+   const adjustment=sellerAdjustment(n)
+   const price=adjustment>0?t('surplusPremium',{n:adjustment}):adjustment===0?t('noFee'):t('feeLabel')+' '+number(-adjustment)+'%'
+   return price+(n>=3?' · '+t('blockPay',{n:blockBonus(n)+(n>=10?2:0)}):'')
+  }
+  case 6:return t('layerGrowth',{n:Math.round(layerGrowth(n,monolith)*100)})
   case 7:return t('relayEffect',{n:1+Math.floor(n/10)})
   case 8:return '+'+compact(val(buffers,n,1500))+' E'
  }
 }
 export function clearance(s){
- return modules.map((_,i)=>i).filter(i=>!s.levels[i]&&!available(s,i)).sort((a,b)=>requirement(a)-requirement(b))[0]
+ return modules.map((_,i)=>i).filter(i=>i!==7&&!s.levels[i]&&!available(s,i)).sort((a,b)=>requirement(a)-requirement(b))[0]
 }
 export function clearanceTip(s,i){
  const key=modules[i][0]
@@ -51,13 +55,13 @@ export function clearanceCard(s,i,icon,expanded){
 function readout(r,i){
  const seconds=end=>end>r.time?' · '+Math.ceil((end-r.time)/10)+' '+t('secondsUnit'):''
  switch(i){
-  case 0:return t('intervalLabel')+' '+r.interval/10+' '+t('secondsUnit')
+  case 0:return t('extractOutput',{n:fmt(r.extract*(r.boostEnd>r.time?2:1))})+seconds(r.boostEnd)
   case 1:return compact(r.e)+' / '+compact(r.max)+' E'
-  case 2:return t('heat')+' '+Math.floor(r.heat)+'%'
-  case 3:return t('heat')+' '+Math.floor(r.heat)+'%'+(r.q[4]>=7?' · '+t('coldReserve')+' '+fmt(r.cold)+'/30':'')
+  case 2:return t('heat')+' '+(r.hot?Math.ceil(r.heat):Math.floor(r.heat))+'%'
+  case 3:return t('heat')+' '+(r.hot?Math.ceil(r.heat):Math.floor(r.heat))+'%'+(r.q[4]>=7?' · '+t('coldReserve')+' '+fmt(r.cold)+'/30':'')
   case 4:return t('pulse')+' '+Math.floor(r.cells)+' / '+(r.q[5]>=7?200:100)+seconds(r.time<r.end?r.end:r.ready)
-  case 5:return t('stamp')+seconds(r.time<r.contract?r.contract:r.stamp)+' · ×'+fmt(r.net*(r.time<r.contract?1.1:1))+(r.q[3]>=10?' · +2':'')
-  case 6:return t('threshold')+' '+compact(r.on)+' E · '+t(r.cap?'onState':'offState')
+  case 5:return t('stamp')+seconds(r.time<r.contract?r.contract:r.stamp)+' · ×'+fmt(r.net*(r.time<r.contract?1.1:1))
+  case 6:return t('layerReadout',{layers:r.layers,n:compact(Math.floor(dischargeValue(r)))})
   case 7:return t('relayEffect',{n:r.signal})
   case 8:return t('buffer')+' '+number(Math.floor(r.buf))+' / '+number(Math.floor(r.limit))+' E'
  }
@@ -66,13 +70,14 @@ export function describeStation(s,m,i){
  const r=s.model
  if(i===ARTIFACT)return [line('title',t('artifactLevel',{n:r.h[0]})),fmt(r.rate)+' × '+fmt((m.unit+m.cap)*m.pulse)+' '+t('powerPer'),line('output',fmt(m.actual)+' E/s'),t('manualTip')]
  const ai=machineAI(s.levels[i])
- const thermal=(i===2||i===3)&&r.amp>0
+ const thermal=(i===2||i===3)&&r.amp>0&&!r.hot
  const balance=r.autoHeat-r.cool
  return [line('title',t(modules[i][0])+' · '+t('lv',{n:s.levels[i]})),
  m.levels[i]&&line('base',t('workingStage')+' '+m.levels[i]),
  ai?line('person',t(m.bonus[i]||!m.levels[i]?'aiStandby':'aiFallback',{rank:ai})):null,
- m.levels[i]?line('output',(i===2?t('ampGain',{gain:fmt(m.unit-1)}):effect(i,m.levels[i],r.interval))+([0,7].includes(i)?'':' · '+readout(r,i))):line('warning',t(s.paused?.[i]?'paused':'vacant')),
- i===2&&m.levels[i]&&line('base',t('heatPenalty',{loss:100*(1-r.derate)})),
+ m.levels[i]?line('output',i===0?t('extractOutput',{n:fmt(m.extract)}):(i===2?t('ampGain',{gain:fmt(m.unit-1)}):effect(i,m.levels[i],r.h[0]))+(i===7?'':' · '+readout(r,i))):line('warning',t(s.paused?.[i]?'paused':'vacant')),
+ (i===2||i===3)&&r.hot&&line('warning',t('thermalOff')),
+ i===2&&m.levels[i]&&line('base',t('heatPenalty',{n:r.recovery})),
  thermal&&line('base',t('thermalBalance',{cool:r.cool,amp:r.autoHeat})),
  thermal&&r.rate>0&&line(balance>0?'warning':'bonus',t(balance>0?'coolingShort':balance<0?'coolingOK':'coolingEven')),
  thermal&&line('base',t('manualHeat',{n:heatPerClick})),
@@ -109,17 +114,43 @@ export function mentorTip(s,m,id){
  }
  return rows
 }
+// Keep signs, multipliers and compact suffixes attached to their values.
+export function stationValues(text,i){
+ const parts=text.split(/([+−×]?\d+(?:(?:[,.\u00a0\u202f]\d+| \d{3}(?!\d)))*(?:%|[KMGTPEZY](?!\w))?)/u)
+ return parts.map((value,k)=>{
+  if(k%2===0)return {value}
+  let tone='stat'
+  if(value.startsWith('+')||value.startsWith('−')&&i===3)tone='bonus'
+  else if(i===5&&value.endsWith('%'))tone='warning'
+  else if(value.startsWith('×')){
+   const factor=Number(value.slice(1))
+   if(factor!==1)tone=factor<1?'warning':'bonus'
+  }else if((i===2||i===3)&&value.endsWith('%')&&parseInt(value)>=90)tone='warning'
+  return {value,tone}
+ })
+}
+export function stationNumbers(node,text,i){
+ if(node.dataset.readout===text)return
+ node.dataset.readout=text
+ node.replaceChildren(...stationValues(text,i).map(({value,tone})=>{
+  if(!tone)return value
+  const span=document.createElement('span')
+  span.className='tip-'+tone
+  span.textContent=value
+  return span
+ }))
+}
 export function stationControls(parent,s,i,button,send){
  const r=s.model,q=r.q[station[i]],ai=machineAI(s.levels[i])
  if(ai&&q){
   const status=document.createElement('small')
-  status.textContent=t('aiRank',{rank:ai})
+  stationNumbers(status,t('aiRank',{rank:ai}),i)
   parent.append(status)
  }
  if(!q)return
  const meter=document.createElement('small')
  meter.id='operating'
- meter.hidden=i===7||i===0
+ meter.hidden=i===7
  parent.append(meter)
  const add=(key,id='',on)=>{
   const b=button(parent,t(key),()=>key==='splitSale'?send('split'):send('ability',i,id),'mint')
@@ -127,23 +158,8 @@ export function stationControls(parent,s,i,button,send){
   delete b.dataset.cost
   b.dataset.ability=key
  }
- if(i===0){
-  const rules=[
-   [1,'syncPulse',r.q[5]&&!r.holdFire],
-   [3,'syncCool',r.q[5]&&r.q[2]&&r.q[4]],
-   [5,'syncSale',r.q[5]&&r.q[3]>=5],
-   [7,'syncBuffer',r.q[6]&&r.q[9]&&r.protect]
-  ]
-  for(const [n,key,active] of rules){
-   const rule=document.createElement('small')
-   rule.className=q<n?'tip-note':active?'tip-bonus':'tip-warning'
-   rule.textContent=(q<n?t('syncSkill',{n}):t(active?'onState':'offState'))+' · '+t(key)
-   parent.append(rule)
-  }
- }
  if(i===1&&q>=5)add('splitSale')
  if(i===2)add('vent')
- if(i===3&&q>=10)add('cold','pipe',r.pipe)
  if(i===4){
   add('fire')
   if(q>=5)add('pulseAuto','auto',!r.holdFire)
@@ -156,7 +172,7 @@ export function stationControls(parent,s,i,button,send){
   gauge.setAttribute('aria-labelledby','operating')
   parent.append(gauge)
   add('charge')
-  if(q>=3)add(r.protect?'protect':r.bufferFirst?'firstBuffer':'firstBattery','priority')
+  if(q>=3)add(r.bufferFirst?'firstBuffer':'firstBattery','priority')
   if(q>=7)add('routePulse','route',r.precharge)
  }
  if(i===7&&r.stage[8]>=5){
@@ -176,10 +192,11 @@ export function stationControls(parent,s,i,button,send){
  }
 }
 export function refreshStation(s,i){
+ if(!Number.isInteger(i)||i<0||i>=modules.length)return
  const meter=document.getElementById('operating')
  if(!meter)return
  const r=s.model
- meter.textContent=readout(r,i)
+ stationNumbers(meter,readout(r,i),i)
  if(i===8){
   const gauge=document.getElementById('bufferGauge')
   gauge.max=r.limit||1
@@ -200,13 +217,19 @@ export function loadReport(s,target,rerun){
  const test=testRoom(s,target,3600,samples)
  document.getElementById('handoverArea').hidden=!test.ok||!!s.handedOver
  const rows=[line('title',t('loadGoal',{out:fmt(test.output),target})),t('autoOnly')]
- for(const [peak,demand] of [[220,150],[400,350],[750,750],[0,target]]){
+ for(const [peak,demand] of [[220,150],[400,350],[700,750],[0,target]]){
   if(s.model.peak<peak)continue
   const result=demand===target?test:testRoom(s,demand,120)
   const text=result.ok?'✓ '+t('remaining')+' '+compact(result.min)+' E':result.shortage!=null?t('outage',{n:result.shortage}):t('unstable')
   rows.push(line(result.ok?'bonus':'warning',demand+' E/s · '+text))
  }
  rows.push(test.ok?line('bonus',t('stable')):line('warning',t(test.shortage==null?'fallingTip':test.shortage<10?'testEmptyTip':'gapTip')))
+ if(s.model.stage[9]){
+  const without={...s.model,h:s.model.h.slice(),buf:0}
+  without.h[9]=0
+  const baseline=testRoom({...s,model:without},target,3600)
+  rows.push(line('output',t('bufferCompare',{amount:compact(s.model.buf),before:baseline.ok?t('stable'):baseline.shortage!=null?t('outage',{n:baseline.shortage}):t('unstable')})))
+ }
  const details=document.getElementById('loadDetails')
  details.replaceChildren()
  details.tipKey=null

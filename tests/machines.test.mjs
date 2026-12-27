@@ -4,7 +4,7 @@ import {webpSize} from './webp.mjs'
 import {column,frameIndex,sheetLevel} from '../src/machines.js'
 import {rowHeights} from '../src/sheets.js'
 
-test('Cooler, controller and stabilizer have ten complete sets of isolated frames',()=>{
+test('Cooler, Extractor and Stabilizer have ten complete sets of isolated frames',()=>{
  assert.deepEqual([3,0,8].map(column),[0,1,2])
  assert.equal(column(7),-1)
  assert.equal(sheetLevel(11),10)

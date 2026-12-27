@@ -32,7 +32,7 @@ The map profile measures gross sales before payroll. The shared payday clock adv
 - Research initially consumes electricity. Aim to fit its basic room load and first two installations within the 1,500 E/s supply tested in Object 001. Later experiments may require other resources.
 - A possible opening is manual sample analysis, then a steady low-output instrument and a slower experiment with a larger payout. Manual calibration could accelerate the long experiment. The machines, recipes, exact yields and interaction are undecided.
 - Science will fund later rooms and upgrades. Give the new room a strong initial reason to click, then gradually automate that work. Keep the first room relevant through stable supply and surplus revenue.
-- The desired typical handover wallet covers the room and two starting installations. In the current 192 runs at three clicks/s, the lower median balance was 5,264 coins. This is a budget reference only. Account for staffing, transfers and actual player behavior before setting construction prices.
+- The desired typical handover wallet covers the room and two starting installations. In the current 192 runs at three clicks/s, the lower median balance was 4,354 coins. This is a budget reference only. Account for staffing, transfers and actual player behavior before setting construction prices.
 
 ### Facility economy still to design
 

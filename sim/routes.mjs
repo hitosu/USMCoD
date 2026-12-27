@@ -1,11 +1,12 @@
 // Reproducible route search. Each policy buys from a frontier of independent
 // goals. Quotes, availability and free transfers are re-evaluated after each action.
-import {paydayMs,payStaff,fresh,configure,person,tick,sell,cost,probe,names,access,machineAI} from '../src/economy/model.mjs'
+import {briefingDue,target} from "../src/grid.js"
+import {layerLimit,paydayMs,payStaff,fresh,configure,person,tick,sell,cost,probe,names,access,machineAI} from '../src/economy/model.mjs'
 import {schedule,amount,lifetime} from '../src/rewards.js'
 import {shiftCount,passInterval,passOffers,redeemPass,shiftOffer} from '../src/economy/model.mjs'
 export const rng=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
 export const profiles=[0,1,2,3,4,9,25,30,50]
-export const policies=['direct','pulse','automation','staff','relay','controller','buffer','rush','mixed','lean','focus','redeploy']
+export const policies=['direct','pulse','automation','staff','storage','extractor','buffer','rush','mixed','lean','focus','redeploy']
 import {prices,response} from '../src/economy/prices.mjs'
 export {prices,response}
 export function options(policy,clicks,random){
@@ -16,11 +17,11 @@ export function options(policy,clicks,random){
   idle:!active,manual:active&&policy!=='automation',split:active&&policy!=='automation'&&(rush||policy==='pulse'||skip()),
   ai:policy==='automation'||!lean&&varied&&skip(),redeploy:policy==='redeploy',power:policy!=='direct',
   seller:!active||policy==='automation'||!rush&&(!varied||skip()),
-  relay:policy==='relay'||policy==='automation'||policy==='redeploy'||policy==='direct'||rush||!['staff','pulse'].includes(policy)&&skip(),
-  controller:policy==='controller'||varied&&random()<.15,buffer:policy==='buffer'||varied&&random()<.25,
+  storage:policy==='storage',
+  extractor:policy==='extractor'||varied&&random()<.3,buffer:policy==='buffer'||varied&&random()<.25,
   bridge:policy!=='direct'&&(lean||!varied||random()<.75),
-  pipe:skip(),heavy:policy==='staff',maxStaff:rush?6+Math.floor(random()*3):policy==='automation'?8:10,
-  lean,limits:lean?[6+Math.floor(4*random()),9,5+Math.floor(5*random()),0,4+Math.floor(3*random()),5+Math.floor(4*random()),6+Math.floor(3*random()),0,1,5]:null,
+  heavy:policy==='staff',maxStaff:rush?6+Math.floor(random()*3):policy==='automation'?8:10,
+  lean,limits:lean?[6+Math.floor(4*random()),9,5+Math.floor(5*random()),0,4+Math.floor(3*random()),5+Math.floor(4*random()),6+Math.floor(3*random()),9,0,5]:null,
   collect:!active?0:rush||clicks>=25?1:Math.min(1,.45+clicks*.12),
   visit:rush?1:clicks>=25?2:clicks>=9?5:clicks>=3?15:clicks?25:40,
   bias:names.map(()=>varied?.38+1.6*random():.88+.24*random()),rush,focus
@@ -86,10 +87,12 @@ function choose(s,p,c){
   [4000,8000,15000,27000,48000,80000,145000]
  ]
  for(let i=1;i<10;i++){
-  if(i===3&&!c.seller||i===5&&!c.power||i===7&&!c.controller||i===8&&!c.relay||i===9&&!c.buffer)continue
+  if(i===3&&!c.seller||i===5&&!c.power||i===8||i===9&&!c.buffer)continue
   if((i===4&&!s.fan&&s.peak<20)||(i!==4&&s.peak<access[i]))continue
   const level=h[i],list=levels[i],operator=job(i)
-  let factor=i===4&&c.manual?.5:i===3&&c.split?4:i===8?.65:1
+  let factor=i===4&&c.manual?.5:i===3&&c.split?4:i===7&&c.extractor?.35:i===6&&c.storage?.09:1
+  // Policies relying on surplus sales prioritize the first two fee cuts.
+  if(!c.manual&&i===3&&s.stage[3]>0&&s.stage[3]<3)factor*=.05
   if(c.ai&&[1,3,4].includes(i)&&level<5)factor*=.45
   if(c.rush&&[2,5,6].includes(i))factor*=.55
   if(level<list.length&&(!limited||level<c.limits[i]||i===3))offer(i,list[level]*factor,'build',i)
@@ -101,7 +104,7 @@ function choose(s,p,c){
    const rank=crew[operator].rank
    let desired=level
    if(c.ai&&[1,4].includes(i)&&level<=5)desired=1
-   if(i===3&&!c.manual)desired=Math.max(4,desired)
+   if(i===3&&!c.manual&&level>=3)desired=Math.max(4,desired)
    if(i===5)desired=Math.max(level,5)
    if(i===1&&c.split&&!c.ai)desired=Math.max(level,7)
    if(i===4)desired=Math.max(level,5)
@@ -120,16 +123,15 @@ function apply(s,a){
  if(type==='build')s.h[id]++
  if(type==='move')s.crew[id].job=to
  if(type==='train')s.crew[id].rank++
- // Keep two preferred people for the Relay when the policy buys it.
- if(s.h[8]>=5)s.mentees=[5,6,0].flatMap(job=>s.crew.filter(w=>w.job===job).map(w=>w.id)).slice(0,2)
+
  configure(s)
 }
 export function play(policy,clicks,seed,p=prices,trace=false,override={}){
  const random=rng(seed),loot=schedule(rng(seed+9847)),collect=rng(seed+96812)
  const c={...options(policy,clicks,random),...override},s=fresh()
- s.bridge=c.bridge;s.pipe=c.pipe
+ s.bridge=c.bridge
  const events=[],marks={},gaps=[],quiet=[],opens={}
- let last=0,attention=0,moves=0,drops=0,steps=0,carry=0,earliest=0,check=0,taps=0
+ let paid=0,lateGap=0,last=0,attention=0,moves=0,drops=0,steps=0,carry=0,earliest=0,check=0,taps=0
  // No clicks after induction for the idle profile.
  const startSpeed=Math.max(1,clicks)
  for(let k=0;s.e<20;k++)tick(s,Math.min(20-s.e,Math.floor((k+1)*startSpeed/10)-Math.floor(k*startSpeed/10)))
@@ -141,7 +143,7 @@ export function play(policy,clicks,seed,p=prices,trace=false,override={}){
  const passRoll=rng(seed+44101)
  function finish(ok,result={}){
   return {policy,clicks,seed,ok,time:s.time/10,steps,moves,drops,people:s.crew.length,
-   base:Math.floor(s.base),cash:Math.floor(s.cash),h:s.h.join(','),...marks,
+   lateGap,base:Math.floor(s.base),cash:Math.floor(s.cash),h:s.h.join(','),...marks,
    gap:Math.max(...gaps,(s.time-last)/10),quiet:Math.max(...quiet,(s.time-attention)/10),
    ...result,...(trace?{events,opens,crew:s.crew.map(w=>[w.job,w.rank])}:{})}
  }
@@ -163,7 +165,7 @@ export function play(policy,clicks,seed,p=prices,trace=false,override={}){
   if(loot.due(ms)){
    const share=loot.spawn(ms)
    if(collect()<c.collect){
-    const value=amount({rate:s.rate,unit:1+s.amp,res:0,cap:s.extra},share)
+    const value=amount({rate:s.rate,unit:1+s.amp,res:0,cap:0,extract:s.extract},share)
     if(!s.net&&s.e>=s.max||collect()<.5)s.cash+=value
     else gift=value
     drops++;quiet.push((t-attention)/10);attention=t
@@ -174,6 +176,7 @@ export function play(policy,clicks,seed,p=prices,trace=false,override={}){
   if((t-start)%10===0)taps=0
   const effectiveClicks=response(taps+raw)-response(taps)
   taps+=raw
+  if(c.manual&&s.extract&&t>=(s.boostReady??0)){s.boostEnd=t+40;s.boostReady=t+150}
   tick(s,effectiveClicks,c.manual,0,gift);carry%=10
   if((s.time-start)%(paydayMs/100)===0)payStaff(s)
   if(t<next)continue
@@ -181,7 +184,7 @@ export function play(policy,clicks,seed,p=prices,trace=false,override={}){
   // Sales are held while preparing a real, fully charged test.
   if(!check){
    if(s.e>=s.max*(s.q[1]>=3?.95:1)&&(!s.net||c.manual))sell(s,c.split&&s.q[1]>=7)
-   else if(s.e>0&&s.cash<a.price&&s.cash+s.e>=a.price&&c.manual&&!s.q[6])sell(s)
+   else if(s.e>0&&s.cash<a.price&&s.cash+s.e>=a.price&&c.manual)sell(s)
   }
   if(check&&s.e>=s.max*.99&&s.buf>=s.limit*.99){
    const result=probe(s,c.probeSeconds??3600)
@@ -197,14 +200,21 @@ export function play(policy,clicks,seed,p=prices,trace=false,override={}){
   if(a.type==='build'&&a.id&&s.h[a.id]===5)marks.firstAI??=s.time/10
   gaps.push((s.time-last)/10);last=s.time;steps++
   quiet.push((s.time-attention)/10);attention=s.time
-  if(a.price)loot.purchase(ms)
+  if(a.price){
+   if(marks.at100)lateGap=Math.max(lateGap,(s.time-paid)/10)
+   paid=s.time
+   loot.purchase(ms)
+  }
+  if(s.h[6]>=10)marks.autoRelease??=s.time/10
   if(trace)events.push([s.time/10,a.type,names[a.to],a.price,Math.round(s.base),s.h.join('.')])
   for(const threshold of [...access,1125])if(s.peak>=threshold)opens[threshold]??=s.time/10
-  for(const threshold of [3,45,100,220,400,750])if(s.peak>=threshold)marks['at'+threshold]??=s.time/10
-  const peak=s.rate*(1+s.amp*s.chill+s.extra)
-  const recurrent=s.q[5]>=5||s.q[5]&&s.q[7]
-  const upper=peak*(recurrent?1+(s.pulse-1)*.62:1)
-  check=upper>=1499.9
+  for(const threshold of [3,45,100,access[7],access[9]])if(s.peak>=threshold)marks['at'+threshold]??=s.time/10
+  const peak=s.rate*(1+s.amp*s.chill)
+  const recurrent=s.q[5]>=5
+  const upper=s.extract+peak*(recurrent?1+(s.pulse-1)*.62:1)
+  // Include full automatic batches when screening candidates. Only the probe can pass them.
+  const batch=s.h[6]>=10&&s.stage[6]?(1+s.amp*s.chill)*1.5*((1+s.growth)**layerLimit-1)/s.growth:0
+  check=briefingDue(s)&&upper+batch*(recurrent?s.pulse:1)/layerLimit>=target-.1
   earliest=t
   a=choose(s,p,c)
  }

@@ -94,12 +94,11 @@ test('course tuition is atomic and single steps remain available',()=>{
  assert.equal(message.state.crew[0].level,3)
 })
 
-test('late courses reach even personal levels independently of the Relay',()=>{
+test('late courses reach even personal levels',()=>{
  for(const [level,target,cost] of [[10,12,1260000],[11,12,1050000],[12,14,31500000],[13,14,26250000]]){
-  const save={...fresh(),started:true,money:cost-1,crew:[{id:0,level,job:ARTIFACT},{id:1,level:10,job:7}]}
-  save.levels[7]=10
+  const save={...fresh(),started:true,money:cost-1,crew:[{id:0,level,job:ARTIFACT}]}
   const {state,m}=dispatch('init',{save})
-  assert.equal(m.aura,2)
+  assert.equal(m.aura,0)
   assert.deepEqual(courseQuote(state,state.crew[0]),{target,cost})
   const course={id:0,i:'course',target,quote:cost}
   assert.equal(dispatch('train',course).result,false)
@@ -119,7 +118,7 @@ test('an empty Monolith post and a slower recruit never shrink battery coverage'
  save.crew.push({id:7,level:7,job:1},{id:8,level:1,job:-1})
  const before=dispatch('init',{save}).m.max
  assert.ok(before>3200)
- assert.equal(dispatch('upgrade',{i:ARTIFACT}).m.max,before)
+ assert.ok(dispatch('upgrade',{i:ARTIFACT}).m.max>=before)
  assert.ok(dispatch('assign',{id:8,i:ARTIFACT}).m.max>=before)
 })
 
@@ -184,7 +183,8 @@ test('map excludes the high initial yield of a cold undercooled amplifier',()=>{
  dispatch('init',{save})
  const {summary}=dispatch('view',{overview:true})
  assert.equal(summary.seconds,3600)
- assert.equal(summary.output,3)
+ // Alternates between 5 E/s online and 1 E/s during full cooldown.
+ assert.ok(summary.output>4.5&&summary.output<4.7)
 })
 
 test('manual cooling is immediate, independent of the automatic valve and capped at zero',()=>{
@@ -196,7 +196,7 @@ test('manual cooling is immediate, independent of the automatic valve and capped
   const {state,result}=dispatch('ability',{i:2})
   assert.equal(result,true)
   assert.equal(state.model.heat,heat)
-  assert.equal(state.model.hot,heat>60)
+  assert.equal(state.model.hot,heat>0)
   assert.equal(state.model.vent,80)
  }
  assert.equal(dispatch('ability',{i:2}).result,false)
@@ -248,6 +248,9 @@ test('a claimed clock survives missed cycles and reload while only production co
  dispatch('init',{save})
  assert.equal(dispatch('claimPass').result,true)
  const pending=structuredClone(message.state.model.pendingPass)
+ const offers=()=>[0,1,2].map(i=>shiftOffer(message.state.model,i))
+ const original=offers()
+ assert.equal(new Set(original.map(o=>o.rarity)).size,1)
  now+=162000;run()
  assert.equal(message.state.energy,20)
  for(const type of ['claimPass','sell','coin','bolt','hit','hire','handover']){
@@ -255,6 +258,7 @@ test('a claimed clock survives missed cycles and reload while only production co
  }
  dispatch('init',{save:structuredClone(message.state)})
  assert.deepEqual(message.state.model.pendingPass,pending)
+ assert.deepEqual(offers(),original)
  assert.equal(dispatch('overtime',{i:2,id:0}).result,true)
  assert.equal(message.state.model.crew[0].remaining,60)
  assert.equal(dispatch('sell').result,20)
@@ -263,31 +267,33 @@ test('a claimed clock survives missed cycles and reload while only production co
  assert.equal(dispatch('claimPass').result,false)
 })
 
-test('floor taps trigger all nine working machines and preserve automatic modes',()=>{
+test('floor taps trigger all eight working machines and preserve automatic modes',()=>{
  const save={...fresh(),started:true,levels:modules.map(()=>6),crew:[{id:0,job:ARTIFACT,level:1}]}
  rebuild(save)
- Object.assign(save.model,{heat:36,control:100,holdFire:true})
+ Object.assign(save.model,{heat:36,control:100,holdFire:true,charge:11,layers:2})
  dispatch('init',{save})
  const tap=i=>dispatch('tapMachine',{i}).result
  const model=()=>message.state.model
- const keys=['tapCheck','tapEnergy','tapHeat','tapFreeze','tapCells','tapContract','tapEnergy','tapTeam','tapStored']
+ const keys=['tapBoost','tapEnergy','tapHeat','tapFreeze','tapCells','tapContract','tapEnergy',null,'tapStored']
  for(const [i,key] of keys.entries()){
+  if(!key)continue
   const result=tap(i)
   assert.equal(result.key,key)
   assert.ok(result.ok)
   for(const loc of [shift.en,shift.ru])assert.ok(loc[key]&&loc['tap'+i])
  }
- assert.equal(model().control,0)
+ assert.equal(model().boostEnd,40)
  assert.equal(model().heat,26)
  assert.equal(model().immune,20)
  assert.equal(model().cells,5)
  assert.equal(model().contract,30)
- assert.equal(model().team[0].phase,2500000)
- assert.equal(model().buf,4+Math.floor(model().extra))
+ assert.equal(model().team[0].phase,0)
+ assert.equal(model().buf,15)
  assert.equal(model().e,0)
  assert.equal(model().holdFire,true)
  assert.equal(dispatch('ability',{i:0,id:'split'}).result,false)
- for(const i of [0,1,3,4,5,6,7])assert.equal(tap(i).key,'tapWait')
+ assert.equal(tap(6).key,'tapEmpty')
+ for(const i of [0,1,3,4,5])assert.equal(tap(i).key,'tapWait')
  now+=3100;run()
  assert.equal(tap(1).key,'tapEnergy')
 })
@@ -304,7 +310,7 @@ test('the next installation preview follows unlocks, including the early cooler'
  const {clearance,clearanceTip}=await import('../src/shift.js')
  const s={...fresh(),started:true}
  rebuild(s)
- for(const [peak,i] of [[0,2],[3,5],[8,3],[20,4],[45,6],[100,0],[220,7],[400,8],[750,undefined]]){
+ for(const [peak,i] of [[0,2],[3,5],[8,3],[20,4],[45,6],[100,0],[165,8],[699,8],[700,undefined]]){
   s.model.peak=peak
   assert.equal(clearance(s),i)
   if(i!==undefined)assert.ok(clearanceTip(s,i)[1].text)
@@ -381,31 +387,16 @@ test('all overtime cards use the same result as the chosen operator receives',()
  }
 })
 
-test('mentoring requires a free slot and allows explicit removal at both thresholds',async()=>{
- const {mentorTip}=await import('../src/shift.js')
- for(const relay of [5,10]){
-  const save={...fresh(),started:true,levels:modules.map(()=>5),
-   crew:[7,1,4,6].map((job,id)=>({job,id,level:id===0?relay:relay===5?3:2}))}
-  save.levels[7]=relay
-  rebuild(save)
-  save.model.mentees=relay===5?[2]:[2,3]
-  const {state,m}=dispatch('init',{save})
-  const before=structuredClone(state)
-  const off=relay===5?2:3,lost=relay===5?5:6
-  assert.ok(mentorTip(state,m,1).some(l=>l.text===shift.en.mentorFull))
-  assert.ok(mentorTip(state,m,off).some(l=>l.text?.includes(shift.en['mentorLoss'+lost+'_5'])))
-  assert.deepEqual(state,before)
-  assert.equal(dispatch('ability',{i:7,id:1}).result,false)
-  const free=dispatch('ability',{i:7,id:off})
-  const lines=mentorTip(free.state,free.m,1)
-  assert.equal(lines.find(l=>l.before===4).after,5)
-  assert.ok(lines.some(l=>l.text===shift.en.mentorSkill1_5))
-  const {state:updated,m:after}=dispatch('ability',{i:7,id:1})
-  assert.equal(updated.model.q[1],5)
-  assert.equal(updated.model.stage[1],5)
-  assert.equal(updated.model.q[lost],4)
-  assert.ok(mentorTip(updated,after,1).some(l=>l.text===shift.en.mentorRemove))
- }
+test('retired Relay refunds hardware once and releases the trained operator',()=>{
+ const save={...fresh(),started:true,levels:modules.map(()=>0),crew:[{job:7,id:0,level:5}]}
+ save.levels[7]=1
+ const {state}=dispatch('init',{save})
+ assert.equal(state.money,13500)
+ assert.equal(state.levels[7],0)
+ assert.equal(state.crew[0].job,-1)
+ assert.equal(state.crew[0].level,5)
+ assert.equal(dispatch('init',{save:state}).state.money,13500)
+ assert.equal(dispatch('buy',{i:7}).result,false)
 })
 test('mentoring always adds one personal level at every staffed post',async()=>{
  const {mentorTip}=await import('../src/shift.js')
@@ -423,30 +414,16 @@ test('mentoring always adds one personal level at every staffed post',async()=>{
  }
 })
 
-test('the extra level follows one Monolith operator across transfers and requires an active Relay',()=>{
- const save={...fresh(),started:true,artifactLevel:5,levels:modules.map(()=>5),
-  crew:[ARTIFACT,ARTIFACT,7].map((job,id)=>({job,id,level:id===2?5:3}))}
- const initial=dispatch('init',{save})
- const {state,m}=dispatch('ability',{i:7,id:0})
- assert.deepEqual(m.mentees,[0])
- assert.ok(m.speeds[0]>initial.m.speeds[0])
- assert.equal(m.speeds[1],initial.m.speeds[1])
- assert.equal(state.crew[0].level,3)
- assert.deepEqual(dispatch('ability',{i:7,id:2}).m.mentees,[0])
- state.crew[0].job=1
- rebuild(state)
- assert.equal(state.model.stage[1],5)
- state.paused??=[]
- state.paused[7]=true
- rebuild(state)
- assert.equal(state.model.stage[1],3)
- state.paused[7]=false
- state.crew[0].job=-1
- rebuild(state)
- assert.equal(state.model.crew[0].effective,3)
- assert.equal(state.model.crew[1].effective,4)
+test('Extractor output scales with the Monolith and its temporary boost expires',()=>{
+ const save={...fresh(),started:true,artifactLevel:4,crew:[{id:0,job:0,level:2}]}
+ save.levels[0]=2
+ const base=dispatch('init',{save}).m.actual
+ assert.ok(base>128&&base<130)
+ assert.equal(dispatch('tapMachine',{i:0}).m.actual,base*2)
+ now+=4000;run()
+ assert.equal(message.m.actual,base)
+ assert.equal(dispatch('tapMachine',{i:0}).result.key,'tapWait')
 })
-
 test('payroll starts one minute after hiring, even if the recruit stays in Reserve',()=>{
  dispatch('init',{save:{...fresh(),money:120}})
  now+=95000;run()
@@ -461,12 +438,11 @@ test('payroll starts one minute after hiring, even if the recruit stays in Reser
  now+=120000;run()
  assert.equal(message.state.money,91)
 })
-test('payday spans map changes, pays Reserve, and ignores Relay and mentoring',()=>{
+test('payday spans map changes and includes Reserve',()=>{
  const save={...fresh(),started:true,handedOver:true,money:100,levels:modules.map(()=>0),
-  crew:[{id:0,job:7,level:5},{id:1,job:ARTIFACT,level:2},{id:2,job:-1,level:3}]}
- save.levels[7]=5
+  crew:[{id:0,job:1,level:5},{id:1,job:ARTIFACT,level:2},{id:2,job:-1,level:3}]}
+ save.levels[1]=5
  dispatch('init',{save})
- dispatch('ability',{i:7,id:1})
  now+=40000
  const view=dispatch('view',{overview:true})
  assert.equal(view.summary.automaticExpense,.5)
@@ -530,4 +506,41 @@ test('everyone on the roster at payday earns the full rate, even a last-second h
  now++;run()
  assert.equal(message.payday.paid,9)
  assert.equal(message.state.money,hired.state.money-9)
+})
+
+
+test('the transfer hint identifies the post that AI actually takes over',()=>{
+ for(const [post,level,paused,destination,expected] of [
+  [0,5,false,ARTIFACT,0],[1,4,false,ARTIFACT,undefined],
+  [1,5,true,ARTIFACT,undefined],[1,5,false,-1,undefined]
+ ]){
+  const save={...fresh(),started:true,crew:[{id:0,level:4,job:post}]}
+  save.levels[post]=level
+  save.paused=save.levels.map((_,i)=>i===post&&paused)
+  dispatch('init',{save})
+  const moved=dispatch('assign',{id:0,i:destination})
+  assert.ok(moved.result)
+  assert.equal(moved.event.aiPost,expected)
+ }
+})
+
+test('CL-4RK recommends a temporary transfer only for an actual output gain',async()=>{
+ const {ampTransfer}=await import('../src/guide.js')
+ const s={...fresh(),started:true,artifactLevel:3,crew:[0,1,2].map(id=>({id,level:3,job:ARTIFACT}))}
+ s.levels[2]=1
+ rebuild(s)
+ const snapshot=structuredClone(s)
+ const move=ampTransfer(s,metrics(s))
+ assert.equal(move.before,5.28)
+ assert.equal(move.after,7.04)
+ assert.deepEqual(s,snapshot)
+ s.crew[2].level=1
+ rebuild(s)
+ assert.equal(ampTransfer(s,metrics(s)).worker.id,2)
+ s.crew.pop()
+ rebuild(s)
+ assert.equal(ampTransfer(s,metrics(s)),null)
+ s.crew.push({id:2,level:3,job:-1})
+ rebuild(s)
+ assert.equal(ampTransfer(s,metrics(s)),null)
 })

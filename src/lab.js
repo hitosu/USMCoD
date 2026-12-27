@@ -1,6 +1,6 @@
-import {machineAI,mentoredIds} from './economy/model.mjs'
+import {machineAI,mentoredIds} from './economy/model.mjs?v=23'
 import {recruit,restorePersonnel} from './names.js'
-import {buildCost,available,training,hireCost,nextCost,salesQuote,preview} from './economy/play.mjs'
+import {buildCost,available,training,hireCost,nextCost,salesQuote,preview} from './economy/play.mjs?v=24'
 export const RELAY=7,ARTIFACT=9
 export const maxSlots=10
 export const reserveLimit=9
@@ -11,7 +11,7 @@ export const slotLimit=s=>Math.min(maxSlots,s.artifactLevel??1)
 export const startCapacity=20
 export const modules = [
  // Key, price, position and sprite column. Save indices are stable.
- ['controller',0,165,205,3],
+ ['extractor',0,165,205,3],
  ['battery',0,1035,205,2],
  ['amp',0,165,605,4],
  ['cooler',0,390,631,5],
@@ -31,6 +31,20 @@ export const nextRelay=n=>n?10*relayBonus(n):1
 export const trainingEffect={cube:.3}
 export function restore(s){
  if(s.model)delete s.model.split
+ // Retire the Relay without removing its operator or their training.
+ if(s.levels.length>RELAY&&s.levels[RELAY]){
+  for(let n=0;n<s.levels[RELAY];n++)s.money+=buildCost(RELAY,n)
+  s.levels[RELAY]=0
+  for(const w of s.crew)if(w.job===RELAY){
+   w.job=-1
+   if(reserveCount(s)>reserveLimit){
+    const post=[ARTIFACT,...modules.keys()].find(i=>i!==RELAY&&hasVacancy(s,i,w.id))
+    if(post!==undefined)w.job=post
+    else s.retiredSeat=true
+   }
+  }
+  if(s.model)s.model.mentees=[]
+ }
  if(s.levels.length===RELAY){
   s.levels.push(0)
   for(const w of s.crew)if(w.job===RELAY)w.job=ARTIFACT
@@ -121,15 +135,17 @@ export function hasVacancy(s,i,carriedId){
  const {occupied,capacity}=staffing(s,i,carriedId)
  return occupied<capacity
 }
-export function act(s,{type,i,id,viaDoor,handoff,target,quote:quotedCost,train=false}){
+export function act(s,{type,i,id,viaDoor,handoff,release,target,quote:quotedCost,train=false}){
  const w=s.crew.find(a=>a.id===id)
  function pay(cost){if(s.money<cost)return false;s.money-=cost;return true}
  // The first hire can also miss the cube during onboarding.
  if(type==='exit'){
   if(!w||w.exiting)return false
-  if(handoff&&(w.job!==i||!machineAI(s.levels[i])||s.paused?.[i]||!workingAt(w,i)))return false
+  const fromStation=release||handoff
+  if(fromStation&&(w.job<0||!workingAt(w,i)))return false
+  if(handoff&&(!machineAI(s.levels[i])||s.paused?.[i]))return false
   if(w.job>=0){
-   if(!viaDoor||(!handoff&&!w.held)||reserveFull(s))return false
+   if(!viaDoor||(!fromStation&&!w.held)||reserveFull(s))return false
    w.job=-1
    delete w.slot
    delete w.held

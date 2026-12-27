@@ -4,10 +4,10 @@ import {fresh,act,ARTIFACT,RELAY,upgradePlan,trainingPlan,tuition,relayBonus} fr
 import {rebuild} from '../src/economy/play.mjs'
 import {briefingDue} from '../src/grid.js'
 
-test('the signal gains a rank every ten levels and the briefing starts at 75%',()=>{
+test('the signal gains a rank every ten levels and the briefing accompanies Stabilizer clearance',()=>{
  assert.deepEqual([0,1,9,10,19,20].map(relayBonus),[0,1,1,2,2,3])
- assert.equal(briefingDue({actual:1124}),false)
- assert.equal(briefingDue({actual:1125}),true)
+ assert.equal(briefingDue({peak:699}),false)
+ assert.equal(briefingDue({peak:700}),true)
 })
 test('group training credits the signal and charges atomically',()=>{
  const s={...fresh(),started:true,artifactLevel:4,crew:[{job:RELAY,id:0,level:1},

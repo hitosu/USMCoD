@@ -4,13 +4,17 @@
 
 - The header contains the institute logo, map access when available, charge and a segmented meter, a compact room-specific sell button, automatic E/s, shared coins and the statistics button at the far right. The logo opens language, independent sound and music switches, save export and import, and progress reset.
 - The room is the direct interaction surface. Click the cube or use Space to generate energy. From H2, holding the cube or Space repeats at four clicks per second. Each working machine has a manual action listed under Floor interactions. The gear toggles the station panel. A short click on an assigned person opens the Personnel tab and scrolls their row into view. Escape closes the panel or cancels a gesture.
-- **Equipment** shows status, working level, next upgrade, pause/resume and device controls. **Performance** explains output and modifiers. **Personnel** shows assigned people in rows, training, return controls and group training. Keep tabs close to the gear and scroll long content internally.
-- **Actions** includes the full sale, available purchases, next access threshold and load test. Hide the purchase heading when nothing is available. **Personnel** puts hiring above a waiting room that adds a three-seat bench for each new row of recruits. Each seated operator has a visible rank, a tooltip and a draggable sprite. Below it is a collapsible On duty list. **Upgrades** groups hardware and people into collapsible rows, with the current badge, icon, name, target rank and price. Include group training.
+- **Equipment** shows status, working level, next upgrade, pause/resume and device controls. **Performance** explains output and modifiers. **Personnel** shows assigned people in rows, training, return controls and group training. When a post is free, show one dashed drop target instead of a vacancy button. Keep it visible when opening Personnel and dragging an operator. Hide group training when no operator is assigned. When assignment closes the panel, discard its controls. Subsequent worker updates must skip equipment readouts while the panel is closed or showing the Monolith. Keep tabs close to the gear and scroll long content internally.
+- **Actions** includes the full sale, available purchases, next access threshold and the load test after the handover briefing. Hide the purchase heading when nothing is available. **Personnel** puts hiring above a waiting room that adds a three-seat bench for each new row of recruits. Each seated operator has a visible rank, a tooltip and a draggable sprite. Below it is a collapsible On duty list. **Upgrades** groups hardware and people into collapsible rows, with the current badge, icon, name, target rank and price. Include group training.
 - Room statistics become available inside the lab at Monolith H5. On the map the same icon opens a facility report with the same two charts, colors and numeric tooltips as the room. Keep up to 60 seconds of incoming energy and coin rates from the current map visit. Show inflow, outflow and balance per second for energy and coins. Subtract outflow from inflow before display rounding. Positive balances use a green plus, negative balances a red minus and zero a neutral color. Purchases, hiring and training do not count as automatic expenses. Consumption counts energy used by other rooms and excludes surplus sales. The map report does not poll room statistics.
 - In the room report, each installation has a row, current level, operator portraits and ranks, E/s and coins/s, plus upgrade and group training controls. Names and biographies belong in tooltips. Include room totals and recent trend plots.
-- Attribute baseline click energy to the cube, additive yield to the Amplifier and Capacitor and pulse gain to the Resonator. Support machines can show no direct output despite raising the total. Net automatic sales belong to the Auto-seller. Manual receipts follow stored energy sources, with the premium credited to the Battery. Group floor pickups, skipped overtime rewards and prior charge separately. Keep gross sales in the chart. Deduct assigned staff payroll per second in the room total. The facility coin balance includes all wages exactly once, including Reserve. See [payroll rules](personnel.md).
-- The footer opens a timestamped shift log of the latest 100 entries. Aggregate repeated automatic sale notices over 30 seconds. The facility has its own journal.
+- Attribute baseline click energy to the cube, additive yield to the Amplifier, discharges to the Capacitor, extraction to the Extractor and pulse gain to the Resonator. Support machines can show no direct output despite raising the total. Net automatic sales belong to the Auto-seller. Manual receipts follow stored energy sources, with the premium credited to the Battery. Group floor pickups, skipped overtime rewards and prior charge separately. Keep gross sales in the chart. Deduct assigned staff payroll per second in the room total. The facility coin balance includes all wages exactly once, including Reserve. See [payroll rules](personnel.md).
+- The footer opens a timestamped shift log of the latest 100 entries. Aggregate repeated automatic sale notices over 30 seconds. The facility has its own journal. Suppress consecutive shift-resume entries. Skip a CL-4RK message if its topic or exact text already appears in the retained room history.
 - Use color-coded custom tooltips for purpose, current state, numerical contributions, exact amounts and upgrade comparisons. Hovering a linked row or gear highlights the corresponding installation. Highlight the person with a ring. A warning beside a floor operator marks a rank shortfall.
+
+- In the Equipment tab, use cyan for ordinary values, green for gains and cooling power, and red for fees, multipliers below one and heat at or above 90%. Keep signs, compact suffixes and percentages with their values. Refresh the operating readout as production changes.
+- During thermal shutdown, show the idle Amplifier with a cooling label. Keep the heat display above zero until recovery finishes. While heating, show 100% only when shutdown begins. Explain the zero-heat restart and current recovery rate in the tooltip. Keep manual venting available during recovery.
+- A vacant post accepts an operator dragged from Personnel. Keep the vacancy clear of the previous operator's tooltip. Pressing Space to generate energy must not draw a focus outline around the room.
 
 ### Presentation and controls
 
@@ -26,7 +30,7 @@ Manual clicks lead the mix. Vary pitch and level. Worker clicks are quieter. Ope
 
 Object 001 cycles **Overtime Approved**, **Night Shift Inventory** (clean edit) and **Coffee Relay**. The respective transition overlaps are 1.58, 1.43 and 2.84 seconds. Coffee Relay plays at 80% of the other tracks' gain. Future rooms should have distinct scores.
 
-English is the default. Russian is selectable from the global menu. Localize controls, numeric labels, character names, biographies, lore, assistant dialogue and logs. Keep translated text short enough for the narrowest panel. CL-4RK has speaking, pointing and idle poses. Remember dismissed topics. Introduce charging, sale, hiring, placement, buying, training, AI discovery, transfers, Relay operation and load testing in context.
+English is the default. Russian is selectable from the global menu. Localize controls, numeric labels, character names, biographies, lore, assistant dialogue and logs. Keep translated text short enough for the narrowest panel. CL-4RK has speaking, pointing and idle poses. Show CL-4RK in a dismissible banner spanning most of the room, opposite the relevant installation. Hide the banner during staff drags. Record each message with its speaker in the room shift log when it appears. Remember dismissed topics. Rotate separate comments for individual training, team training, room training and combined upgrades. Preserve the trained name and personal level or group totals. Do not duplicate the same briefing after reload. Keep all pickups clear of the banner, moving existing drops without resetting their lifetime. Introduce charging, sale, hiring, placement, buying, training, AI discovery, transfers, layered charging, extraction and load testing in context.
 
 The game is a JavaScript web page with Canvas, DOM controls and a dedicated economy worker. Save locally for the current browser origin under `usmcod.room.shift`, on actions, periodically during play and on page hide. Use one active tab per save. The menu exports progress and tutorial history as JSON. Import validates the file and asks before replacing progress. Both journals clear on import. Restore a stable assignment after interrupted gestures. Hidden tabs stop drawing and settle elapsed production in batches while the page remains running. Closing the page does not grant offline income. Reset clears the shift, journals, outstanding sale notices and tutorial history.
 
@@ -39,15 +43,15 @@ The game is a JavaScript web page with Canvas, DOM controls and a dedicated econ
 
 ## Shift upgrades
 
-Hold Shift over installation upgrades in the sidebar, station panel or statistics table to include training for all assigned operators up to the new level. The combined price includes active Relay bonuses and tuition discounts. The button is disabled if the wallet cannot cover the total. One purchase applies both changes atomically. Releasing Shift or leaving the window restores hardware-only prices. Standalone training buttons are unaffected.
+Hold Shift over installation upgrades in the sidebar, station panel or statistics table to include training for all assigned operators up to the new level. The combined price includes all missing tuition steps. The button is disabled if the wallet cannot cover the total. One purchase applies both changes atomically. Releasing Shift or leaving the window restores hardware-only prices. Standalone training buttons are unaffected.
 
 ## Sprite layout
 
 Prepare art above display resolution and downsample it once for delivery. The room renderer reads lossless WebP at the same frame sizes as its canvas cache. Keep the floor and corridor at full resolution. Load crew sheets on first use and fetch equipment tiers and animation variants as they appear.
 
 - Each crew sheet uses four columns and three rows of 72 px squares. Hand frames are 58 px, hats 96 px and assistant frames 176 px.
-- Cooler, controller and stabilizer sheets have three columns of 192 px cells. The rows contain neutral, idle and working frames. Leave a clear outer pixel on every cell. Run `node tests/measure-machines.mjs` with FFmpeg to check the alpha edges.
-- The Monolith and other equipment share three 192 px columns. The top row is 192 px high, the bottom row is 209 px and the middle row uses the remaining height for coil effects. Align to the bottom edge. Relay sheets have five columns and two rows of 192 px squares.
+- Cooler, Extractor and stabilizer sheets have three columns of 192 px cells. The rows contain neutral, idle and working frames. The center column contains the Kessler Extractor at each of ten tiers. Its piston lowers in idle frames and an amber discharge surrounds the raised diamond in working frames. Leave a clear outer pixel on every cell. Run `node tests/measure-machines.mjs` with FFmpeg to check the alpha edges.
+- The Monolith and other equipment share three 192 px columns. The top row is 192 px high, the bottom row is 209 px and the middle row uses the remaining height for coil effects. Align to the bottom edge.
 
 ## Floor interactions
 
@@ -55,19 +59,18 @@ Clicking a working installation uses its local action. Hover shows the effect an
 
 | Installation | Manual effect | Cooldown |
 |---|---|---|
-| Controller | Run a check on the next tick | 3 s |
+| Extractor | Double output for 4 seconds | 15 s |
 | Battery | Generate one E per working level | 3 s |
 | Amplifier | Remove ten percentage points of heat | None |
 | Cooler | Prevent new heat for two seconds | 10 s |
 | Resonator | Fire a ready pulse, otherwise add up to five charges | 3 s for charging |
 | Auto-seller | Raise surplus revenue by 10% for three seconds, or eight at skill five | 30 s shared with contracts |
-| Capacitor | Generate the whole energy value of its click bonus | 3 s |
-| Relay | Advance every Monolith operator by a quarter cycle | 10 s |
+| Capacitor | Release stored layers, with a 50% bonus at ten | None |
 | Stabilizer | Move stored energy into available buffer space | None |
 
 Draw Amplifier heat and Resonator charge as live numbers inside the equipment artwork. Match the display to the tier and use the current charge limit of 100 or 200. Align headgear to each crew sprite and pose, including the carried pose.
 
-The blue chip beside the installed level shows the autonomous working level. Handing a post to AI releases its operator immediately, reserving a place in Personnel until the operator walks through the door. The handoff preview includes the loss of personal bonus and the change in working level.
+The blue chip beside the installed level shows the autonomous working level. Handing a post to AI releases its operator immediately, reserving a place in Personnel until the operator walks through the door. Place the entire handoff group last in the Personnel tab, below training and the operator list. The handoff preview includes the loss of personal bonus and the change in working level.
 
 ## Next installation
 
@@ -77,11 +80,11 @@ Actions previews the next locked installation in base production order. The card
 
 The dialog states that overtime is unpaid and shows the one-time coin reward for skipping. Cards show the boosted speed or interval and number of actions. The ring tracks remaining uses. Worker and station tooltips show the remaining count and warn that lifting or releasing the worker ends overtime.
 
-Hover a card or hold it on touchscreens to see the installation name, changes, what consumes a use and how the bonus can be lost. The overtime dialog is centered on the room and kept inside the viewport. Common, Rare, Epic and Legendary passes use steel, blue, purple and gold frames with distinct corner lengths and ornamentation.
+Hover a card or hold it on touchscreens to see the installation name, changes, what consumes a use and how the bonus can be lost. The overtime dialog is centered on the room and kept inside the viewport. All three cards share the same rarity. Common, Rare, Epic and Legendary passes use steel, blue, purple and gold frames with distinct corner lengths and ornamentation.
 
-## Mentoring previews
+## Amplifier staffing advice
 
-Hovering a mentoring button shows the target installation, effective operator level, current performance and the skill the mentor would unlock. Selected operators can be toggled off. Preview the level and skill loss before removal. At capacity all unselected buttons are disabled until a slot is released.
+On Amplifier purchase, compare available Monolith operators using live production. When Reserve is empty, suggest the best transfer only if it increases displayed output. Never recommend sacrificing active overtime. Identify the source and destination without naming a person. Show current E/s and the best attainable E/s before overheating.
 
 ## Map score
 
@@ -89,9 +92,9 @@ The map has one looping instrumental, Grid Dispatch. Switching views pauses the 
 
 ## Switches and buffer display
 
-A lit key means the setting is active. An unlit key retains its label and highlights the rim on hover. Disabled keys are gray. Expose state through aria-pressed. This applies to binary automation rules, mentoring assignments, music and sound effects. The three-way buffer priority selector displays its current mode.
+A lit key means the setting is active. An unlit key retains its label and highlights the rim on hover. Disabled keys are gray. Expose state through aria-pressed. This applies to binary automation rules, music and sound effects. The two-way buffer priority selector displays its current mode.
 
-The Stabilizer has a ten-segment strip above its rank panel. Raise the strip as the badges grow on smaller screens. The controls show a continuous meter and whole units of charge and capacity.
+The Capacitor and Stabilizer each have a ten-segment strip above its rank panel. Raise the strip as the badges grow on smaller screens. Show the Capacitor layer count and discharge yield in the controls. The Stabilizer also has a continuous meter with whole units of charge and capacity.
 
 
 ## Journal variation

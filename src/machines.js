@@ -1,4 +1,4 @@
-import {sheet} from './sheets.js'
+import {sheet} from './sheets.js?v=4'
 
 export const column=i=>i===3?0:i===0?1:i===8?2:-1
 export const sheetLevel=n=>Math.max(1,Math.min(10,n))
@@ -10,7 +10,7 @@ export function frameIndex(col,time,working){
  return col+(phase%2600<2120?0:3)
 }
 
-export const loadTier=level=>sheet('machines/tier-'+level,3,3)
+export const loadTier=level=>sheet('machines/tier-'+level,3,3,false,2)
 
 export function machineArt(onReady){
  const empty=document.createElement('canvas')

@@ -140,3 +140,25 @@ test('AI handoff reserves a place until the operator reaches the door',()=>{
  assert.equal(act(s,{type:'reserve',id:0}),true)
  assert.equal(s.crew[0].exiting,undefined)
 })
+
+test('station returns free the post before the operator reaches the reserve bench',()=>{
+ for(const i of [ARTIFACT,1]){
+  const w={id:0,job:i,level:1,slot:0}
+  const s={...fresh(),started:true,crew:[w]}
+  s.levels[1]=1
+  const exit={type:'exit',id:0,i,viaDoor:true,release:true}
+  assert.equal(act(s,{...exit,i:2}),false)
+  assert.equal(act(s,{...exit,viaDoor:false}),false)
+  s.crew.push(...Array.from({length:9},(_,n)=>({id:n+1,job:-1,level:1})))
+  assert.equal(act(s,exit),false)
+  s.crew.pop()
+  assert.equal(act(s,exit),true)
+  assert.equal(w.job,-1)
+  assert.equal(w.slot,undefined)
+  assert.equal(w.exiting,true)
+  assert.equal(act(s,exit),false)
+  assert.equal(act(s,{type:'assign',i,id:0}),false)
+  assert.equal(act(s,{type:'reserve',id:0}),true)
+  assert.equal(w.exiting,undefined)
+ }
+})

@@ -86,6 +86,26 @@ export const entries={
    "{name} → Reserve. Rest authorized in a seated position.",
    "{name} → Reserve. The bench is under observation."
   ],
+  logTraining:[
+   "{name} · Lv.{n}. Passed the safety exam. The examiner is stable.",
+   "{name} · Lv.{n}. The diploma is valid in this timeline.",
+   "{name} · Lv.{n}. The thesis defended itself. Two guards were injured.",
+   "{name} · Lv.{n}. The lab now has one more person authorized to say “That was intentional.”",
+   "{name} · Lv.{n}. The exam paper was blank. All answers were classified.",
+   "{name} · Lv.{n}. The practical exam ended early when the specimen asked for a lawyer.",
+   "{name} · Lv.{n}. The diploma is still warm. Please use tongs.",
+   "{name} · Lv.{n}. The new qualification comes with a second key to the same lock.",
+   "{name} · Lv.{n}. The final exam was held yesterday. Lectures start tomorrow.",
+   "{name} · Lv.{n}. The safety manual now lists an exception by name.",
+   "{name} · Lv.{n}. The ethics committee gave full marks for handwriting."
+  ],
+  trainedUpgrade:[
+   "{name} · Lv.{n}. Staff trained: {count}. The machine and crew now speak the same language.",
+   "{name} · Lv.{n}. Staff trained: {count}. The new manual arrived just in time to become obsolete.",
+   "{name} · Lv.{n}. Staff trained: {count}. The warranty covers the machine only.",
+   "{name} · Lv.{n}. Staff trained: {count}. The test run counts as a final exam.",
+   "{name} · Lv.{n}. Staff trained: {count}. Both upgrades fit on one expense form. Accounting is ecstatic."
+  ],
   logLevel:[
    "{name} · Lv.{n}. Paperwork caught up.",
    "{name} · Lv.{n}. The ink is still wet.",
@@ -95,11 +115,21 @@ export const entries={
   ],
   trainedRoom:[
    "Room training · {count} for {sum}. Everyone passed the attendance test.",
-   "Room training · {count} for {sum}. Certificates issued before class."
+   "Room training · {count} for {sum}. Certificates issued before class.",
+   "Room training · {count} for {sum}. The evacuation drill set a new attendance record.",
+   "Room training · {count} for {sum}. The lecture on free will was compulsory.",
+   "Room training · {count} for {sum}. The budget covered one textbook. Please read in shifts.",
+   "Room training · {count} for {sum}. The course on workplace stress counts as a stress test.",
+   "Room training · {count} for {sum}. The first aid kit earned an honorary degree."
   ],
   trainedTeam:[
    "Team training · {count} to Lv.{target} for {sum}. The instructor survived.",
-   "Team training · {count} to Lv.{target} for {sum}. Notes classified."
+   "Team training · {count} to Lv.{target} for {sum}. Notes classified.",
+   "Team training · {count} to Lv.{target} for {sum}. The machine graded the exams. It declined to explain the curve.",
+   "Team training · {count} to Lv.{target} for {sum}. Attendance was verified by fingerprint. Most prints were human.",
+   "Team training · {count} to Lv.{target} for {sum}. The instructor demonstrated what the red button does. Once.",
+   "Team training · {count} to Lv.{target} for {sum}. The answer key was found inside the machine.",
+   "Team training · {count} to Lv.{target} for {sum}. The lesson on emergency stops is still running."
   ],
   pauseLog:[
    "{module} · Paused for an unscheduled silence.",
@@ -230,6 +260,26 @@ export const entries={
    "{name} → резерв. Отдых разрешён в положении сидя.",
    "{name} → резерв. Скамейка под наблюдением."
   ],
+  logTraining:[
+   "{name} · Уровень {n}. Экзамен по технике безопасности сдан. Состояние экзаменатора стабильное.",
+   "{name} · Уровень {n}. Диплом действителен в этой временной линии.",
+   "{name} · Уровень {n}. Диссертация защитилась сама. Пострадали двое охранников.",
+   "{name} · Уровень {n}. Выдан допуск к фразе «Так и было задумано».",
+   "{name} · Уровень {n}. Экзаменационный лист пуст. Все ответы засекречены.",
+   "{name} · Уровень {n}. Практикум закончился досрочно. Образец потребовал адвоката.",
+   "{name} · Уровень {n}. Диплом ещё горячий. Пользуйтесь щипцами.",
+   "{name} · Уровень {n}. Вместе с дипломом выдан второй ключ от того же замка.",
+   "{name} · Уровень {n}. Выпускной экзамен состоялся вчера. Лекции начнутся завтра.",
+   "{name} · Уровень {n}. В инструкции по технике безопасности появилось именное исключение.",
+   "{name} · Уровень {n}. Комиссия по этике поставила пятёрку за почерк."
+  ],
+  trainedUpgrade:[
+   "{name} · Уровень {n}. Обучено: {count}. Теперь установка и персонал говорят на одном языке.",
+   "{name} · Уровень {n}. Обучено: {count}. Новая инструкция успела устареть к концу занятия.",
+   "{name} · Уровень {n}. Обучено: {count}. Гарантия распространяется только на оборудование.",
+   "{name} · Уровень {n}. Обучено: {count}. Пробный пуск зачли как выпускной экзамен.",
+   "{name} · Уровень {n}. Обучено: {count}. Оба расхода поместились в одну ведомость. Бухгалтерия ликует."
+  ],
   logLevel:[
    "{name} · Уровень {n}. Документы догнали действительность.",
    "{name} · Уровень {n}. Печать ещё не высохла.",
@@ -239,11 +289,21 @@ export const entries={
   ],
   trainedRoom:[
    "Обучено в комнате · {count} за {sum}. Экзамен по явке сдан.",
-   "Обучено в комнате · {count} за {sum}. Дипломы выдали до лекции."
+   "Обучено в комнате · {count} за {sum}. Дипломы выдали до лекции.",
+   "Обучено в комнате · {count} за {sum}. На учебной эвакуации зафиксирована рекордная явка.",
+   "Обучено в комнате · {count} за {sum}. Лекция о свободе воли была обязательной.",
+   "Обучено в комнате · {count} за {sum}. Бюджета хватило на один учебник. Читать посменно.",
+   "Обучено в комнате · {count} за {sum}. Курс по борьбе со стрессом зачтён как стресс-тест.",
+   "Обучено в комнате · {count} за {sum}. Аптечке присвоена почётная степень."
   ],
   trainedTeam:[
    "Обучено · {count} до ур. {target} за {sum}. Преподаватель выжил.",
-   "Обучено · {count} до ур. {target} за {sum}. Конспекты засекречены."
+   "Обучено · {count} до ур. {target} за {sum}. Конспекты засекречены.",
+   "Обучено · {count} до ур. {target} за {sum}. Работы проверяла сама установка. Апелляции она не принимает.",
+   "Обучено · {count} до ур. {target} за {sum}. Явку сверили по отпечаткам. Большинство принадлежит людям.",
+   "Обучено · {count} до ур. {target} за {sum}. Преподаватель показал, что делает красная кнопка. Один раз.",
+   "Обучено · {count} до ур. {target} за {sum}. Ответы к экзамену нашли внутри установки.",
+   "Обучено · {count} до ур. {target} за {sum}. Занятие по аварийной остановке до сих пор не удаётся завершить."
   ],
   pauseLog:[
    "{module} · Пауза. Объявлена внеплановая минута тишины.",

@@ -24,9 +24,9 @@ The player works for a secret institute studying anomalies. Corporate procedure 
 | First hire | Open Personnel and hire | Spend all 20. A rank 1 employee appears in Reserve. |
 | First assignment | Drag that employee to the cube | Automatic production starts at 1 E/s. Normal buying, training, sales and pickups become available. |
 | First choice | Save, train, expand the team or buy storage | The Battery needs someone to run it. Moving the only operator leaves the cube dependent on the player. |
-| Process control | Add amplification, surplus sales and cooling | Decide whether to vent by hand, staff a Cooler or accept reduced yield. |
+| Process control | Add amplification, surplus sales and cooling | Decide whether to vent by hand, staff a Cooler or accept periodic shutdowns until the Amplifier cools to zero. |
 | Automation | Discover built-in AI and timed effects | Decide whether to move a specialist, retain their skills or train a cheaper replacement. |
-| Supply | Coordinate pulses, charge thresholds and reserves | A high reading during a pulse can hide a shortfall between pulses. Run a load test. |
+| Supply | Coordinate pulses, layered discharges, extraction and reserves | A high reading during a pulse can hide a shortfall between pulses. Run a load test. |
 | Handover | Submit a passing configuration | The door and map become routes between Object 001 and the wider facility. The room remains accessible. |
 
 **Example after assignment.** H2 costs 45. A second hire costs 40. Training both to rank 3 costs 62. The total is 147 coins and the pair delivers 2 × 1.6 × 1.1 = **3.52 E/s** before equipment. H3 with three untrained operators costs 45 + 105 + 40 + 80 = 270 coins and delivers 3 E/s. The more expensive route leaves another person available for transfer.

@@ -1,12 +1,34 @@
 // Headless Object 001. Units of time are tenths of a second.
 // Hardware order follows the design table, independent of live save indices.
-export const names = ['Monolith','Battery','Amplifier','Auto-seller','Cooler','Resonator','Capacitor','Controller','Relay','Stabilizer']
-export const access = [0,0,3,8,20,45,100,220,400,750]
+export const names = ['Monolith','Battery','Amplifier','Auto-seller','Cooler','Resonator','Capacitor','Extractor','Reserved','Stabilizer']
+export const access = [0,0,3,8,20,45,100,165,Infinity,700]
 const ai = [0,0,0,0,0,3,4,5,7,8,10]
 export const valvePower=(cooler,skill)=>Math.min(60,cooler*(skill>=3?6:4))
+// Signed percentage of the base surplus price, before independent bonuses.
+const sellerSteps=[0,-90,-70,-56,-46,-38,-31,-25,-20,-15,-10]
+export const sellerAdjustment=stage=>stage<=10?sellerSteps[stage]:stage-20
 export const blockBonus=stage=>[0,0,0,1,1,1,1,2,4,7,12][Math.min(10,stage)]
-export const recoveryBonus=stage=>Math.min(3,stage*.3)
-export const capacitorYield=stage=>[0,2,4,6,7,10,11,15,17,20,24][stage]??24+2*(stage-10)
+export const layerLimit=10
+export const layerGrowth=(stage,monolith)=>.12+.02*Math.min(10,monolith)+.02*Math.min(10,stage)
+export const extraction=(stage,monolith)=>16*stage*monolith
+export const clickEnergy=(s,t=s.time)=>s.hot?1:1+s.amp*(t<s.lock||s.heat<40?s.chill:1)
+export const dischargeValue=s=>s.charge*(s.layers===layerLimit?1.5:1)
+export function discharge(s){
+ if(!s.stage[6]||!s.layers||(!s.net&&s.e>=s.max&&s.buf>=s.limit))return 0
+ const gain=dischargeValue(s)
+ s.layers=s.charge=s.layerTicks=0
+ s.discharged+=gain
+ s.made+=gain
+ deposit(s,gain)
+ return gain
+}
+function chargeLayer(s,t){
+ if(s.layers===layerLimit||++s.layerTicks<10)return
+ s.layerTicks=0
+ const click=clickEnergy(s,t)*(t<s.end?s.pulse:1)
+ s.charge+=click+s.charge*s.growth
+ s.layers++
+}
 // All timers here use tenths of a second. Overtime never counts toward clearance.
 export const passInterval=750,passLifetime=120
 export const shifts=[{factor:2},{factor:3},{factor:1.5}]
@@ -25,9 +47,9 @@ const variants=rarities.map(({power},rarity)=>shifts.map(({factor})=>({
 })))
 export const activeShift=w=>variants[w.rarity??0][w.shift??0]
 export function shiftOffer(s,slot){
- // Mix each slot separately from the employee draw. Waiting and reloading keep the roll.
+ // One roll per clock, independent of the employee draw. The slot only selects the speed profile.
  const serial=Math.floor(passAge(s)/passInterval)
- let x=(s.passSeed??0)^Math.imul(serial,0x9e3779b9)^Math.imul(slot+1,0x85ebca6b)
+ let x=(s.passSeed??0)^Math.imul(serial,0x9e3779b9)^0x85ebca6b
  x=Math.imul(x^(x>>>16),0x7feb352d)
  x=Math.imul(x^(x>>>15),0x846ca68b)
  let roll=((x^(x>>>16))>>>0)*100/4294967296
@@ -99,7 +121,6 @@ export const heatPerLevel=1
 export const manualCooling=10
 export const heatPerClick=.25
 export const pulse = [1,1.5,1.65,1.8,2,2.15,2.3,2.5,2.65,2.8,3]
-export const checks = [0,50,40,30,25,20,15,10,8,6,5]
 export const buffers = [0,750,1500,2250,3000,4500,6000,7500,9000,10500,12000]
 export const val = (a,i,step) => i<=10?a[i]:a[10]+step*(i-10)
 export const machineAI = h => ai[h]??h
@@ -121,8 +142,8 @@ export function cost(s,prices,kind,id){
 export function fresh(){
  const s={h:[1,0,0,0,0,0,0,0,0,0],crew:[],time:0,cash:0,e:0,buf:0,excess:0,
   heat:0,hot:false,vent:0,immune:0,cold:0,lock:0,fan:false,manualLoad:0,thermalLoad:0,
-  end:0,ready:0,pulseStarted:0,fires:0,cells:0,used:false,cap:false,below:0,grace:20,
-  contract:0,stamp:0,bulk:0,control:0,peak:0,eligible:true,bridge:true,protect:true,
+  end:0,ready:0,pulseStarted:0,fires:0,cells:0,used:false,layers:0,charge:0,layerTicks:0,discharged:0,extracted:0,boostEnd:0,
+  contract:0,stamp:0,bulk:0,control:0,peak:0,eligible:true,bridge:true,bufferFirst:false,
   payrollMs:0,precharge:false,pipe:false,mentees:[],made:0,sold:0,waste:0}
  configure(s)
  return s
@@ -164,10 +185,10 @@ export function configure(s){
  const v=s.stage=h.map((n,i)=>Math.min(n,Math.max(p[i],aiRank[i])))
  const q=s.q=v.slice()
  const b=s.b=p.map(operatorBonus)
- s.controller=s.resonator=null
+ s.extractor=s.resonator=null
  for(const w of s.crew)if(w.remaining){
   if(w.job>=0&&w.job!==w.shiftJob)w.remaining=0
-  else if(w.job===7)s.controller=w
+  else if(w.job===7)s.extractor=w
   else if(w.job===5)s.resonator=w
  }
  const team=s.team=s.crew.filter(w=>w.job===0)
@@ -186,35 +207,39 @@ export function configure(s){
  s.rate=rate
  s.cool=v[4]*heatPerLevel
  s.amp=v[2]
- s.derate=q[2]>=5?.75:.5
+ s.recovery=5+(q[2]>=5?3:0)+s.cool
+ if(s.heat>=100)s.hot=true
+ if(!s.heat)s.hot=false
  s.chill=q[2]>=10?1.2:q[2]>=7?1.1:1
- s.extra=capacitorYield(v[6])*(1+b[6])
+ s.layers??=0;s.charge??=0;s.layerTicks??=0;s.discharged??=0;s.extracted??=0;s.boostEnd??=0
+ s.growth=layerGrowth(v[6],h[0])*(1+b[6])
+ s.extract=extraction(v[7],h[0])*(1+b[7])
+
  s.manualLoad??=0
  s.thermalLoad??=0
  // The automatic heat budget belongs to the machine, not each operator.
  s.autoHeat=rate?s.amp*heatPerLevel:0
  s.resistance=(1-(rate ? .5*insulatedRate/rate : 0))*(1-b[2])*(1-b[4])
- s.base=rate*(1+s.extra+s.amp*(s.autoHeat>s.cool?s.derate:s.chill))
+ // Estimate unattended uptime for unlocks only. Clearance simulates every outage.
+ const excessHeat=Math.max(0,s.autoHeat-s.cool)*s.resistance
+ const uptime=s.recovery/(s.recovery+excessHeat)
+ s.base=s.extract+rate*(1+s.amp*(excessHeat?uptime:s.chill))
  s.peak=Math.max(s.peak,s.base)
  const normal=capacity[Math.min(v[1],10)]*1.2**Math.max(0,v[1]-10)
  // Each battery stage covers one operator. Buying an empty slot or adding a
  // slower recruit cannot dilute the capacity already earned by the team.
  const covered=v[1]>=team.length?rate:speeds.sort((a,b)=>b-a).slice(0,v[1]).reduce((a,b)=>a+b,0)
- s.max=v[1]?Math.max(20+normal*(1+b[1]),Math.ceil(5*covered*(1+s.extra+s.amp*s.chill))):20
+ s.max=v[1]?Math.max(20+normal*(1+b[1]),Math.ceil(5*(covered*(1+s.amp*s.chill)+s.extract))):20
  s.limit=val(buffers,v[9],1500)*(1+b[9])
  if(s.e>s.max){s.excess+=s.e-s.max;s.e=s.max;s.eligible=false}
  if(s.buf>s.limit){s.excess+=s.buf-s.limit;s.buf=s.limit}
  const restore=Math.min(s.excess,s.max-s.e)
  s.e+=restore;s.excess-=restore
- s.on=s.max*(q[6]>=5?.4:.5)
- s.off=q[6]>=10?s.max*.25:s.on
  s.pulse=val(pulse,v[5],.1)
- s.pause=Math.ceil((100-Math.round(10*recoveryBonus(v[7])))*(1-b[5]))
- s.interval=Math.max(1,Math.ceil(checks[Math.min(10,v[7])]*.95**Math.max(0,v[7]-10)*(1-b[7])))
+ s.pause=Math.ceil(100*(1-b[5]))
+ s.interval=10
  // Surplus is delivered from a full store, so it earns the same premium.
- s.net=v[3]?(1-2**(-v[3]))*(1+b[3])*(1+.05*Math.min(10,v[1])):0
- if(!q[6])s.cap=false
- if(q[6]&&s.e>=s.on)s.cap=true
+ s.net=v[3]?((100+sellerAdjustment(v[3]))/100)*(1+b[3])*(1+.05*Math.min(10,v[1])):0
  if(!q[5])s.end=0
 }
 export function sell(s,split=false){
@@ -226,7 +251,7 @@ export function sell(s,split=false){
  s.excess=0;s.e-=value
 }
 export function deposit(s,value){
- if(s.precharge&&s.q[9]>=7&&s.time<s.end&&s.e>=s.on){
+ if(s.precharge&&s.q[9]>=7&&s.time<s.end){
   const take=Math.min(value,s.limit-s.buf)
   s.buf+=take;value-=take
  }
@@ -239,9 +264,9 @@ export function deposit(s,value){
  if(!s.net){s.waste+=value;return}
  // Start the contract on actual surplus, never on energy still going into storage.
  if(s.time>=s.stamp&&s.q[3]>=5){
-  const sync=s.q[7]>=5&&s.q[5]&&!s.holdFire
+  const sync=s.q[5]&&!s.holdFire
   const imminent=sync&&s.time>=s.end&&s.cells>=100&&s.ready>s.time&&s.ready-s.time<=30
-  if(s.q[7]>=5&&s.time<s.end||s.q[3]>=7&&!imminent){
+  if(s.time<s.end||s.q[3]>=7&&!imminent){
    s.contract=s.time+80;s.stamp=s.time+300
   }
  }
@@ -258,6 +283,11 @@ export function deposit(s,value){
 function thermalTick(s){
  const generated=s.thermalLoad/10+s.manualLoad*heatPerClick
  s.manualLoad=s.thermalLoad=0
+ if(s.hot){
+  s.heat=Math.max(0,s.heat-s.recovery)
+  s.hot=s.heat>0
+  return
+ }
  let delta=generated-s.cool
  if(delta>0){
   delta*=s.resistance
@@ -273,49 +303,37 @@ function thermalTick(s){
  }
  s.heat=Math.max(0,Math.min(100,s.heat+delta))
  if(s.heat>=100)s.hot=s.fan=true
- if(s.heat<=60)s.hot=false
+ if(!s.heat)s.hot=false
 }
 
 export function ventClick(s){
  if(!s.amp||s.heat<=0)return false
  if(s.heat>=60)s.fan=true
  s.heat=Math.max(0,s.heat-manualCooling)
- if(s.heat<=60)s.hot=false
+ if(!s.heat)s.hot=false
  return true
 }
 
 // An active player can vent, fire and stamp. The grid probe passes false.
 export function tick(s,clicks=0,manual=false,demand=0,gift=0){
  const t=s.time++,q=s.q
- const check=q[7]&&t>=s.control
- if(check)s.control=t+spendCycle(s.controller,s.interval)
  const charged=q[5]&&s.cells>=100&&t>=s.ready
- // Respect manual storage priorities. Only move charge when it can restart the Capacitor.
- if(check&&q[7]>=7&&q[9]&&q[6]&&s.protect&&s.e<s.on&&s.buf>=s.on-s.e&&
-    (s.e<s.off||charged&&!s.holdFire)){
-  s.buf-=s.on-s.e
-  s.e=s.on
-  s.cap=true
-  s.below=0
- }
- // Never hold a ready pulse during a supply test or override an explicit fire order.
- const waitForCharge=q[7]&&q[6]&&!s.cap&&!demand&&t<s.ready+20
- const fire=charged&&(manual||s.fireNow||!s.holdFire&&(q[5]>=5||check)&&!waitForCharge)
+ const fire=charged&&(manual||s.fireNow||!s.holdFire&&q[5]>=5)
  if(manual&&s.heat>=60)ventClick(s)
- if(q[2]&&s.cool&&t>=s.vent&&(q[4]>=5&&s.heat>=90&&(s.autoHeat>s.cool||s.manualLoad||s.hot)||q[7]>=3&&fire&&s.heat>=60)){
+ if(!s.hot&&q[2]&&s.cool&&t>=s.vent&&(q[4]>=5&&s.heat>=90&&(s.autoHeat>s.cool||s.manualLoad))){
   if(s.heat>=60)s.fan=true
   s.heat=Math.max(0,s.heat-valvePower(s.stage[4],q[2]));s.vent=t+80
  }
- if(s.heat<=60)s.hot=false
+ if(!s.heat)s.hot=false
  if(fire){
   s.pulseStarted=t
   s.fires++;s.cells-=q[5]>=3?80:100
-  s.end=t+60+(q[6]>=7&&s.e>=s.on?20:0)+(q[5]>=10&&s.fires%3===0?30:0)
+  s.end=t+60+(q[5]>=10&&s.fires%3===0?30:0)
   s.ready=s.end+spendCycle(s.resonator,s.pause);s.used=false
-  if(!s.pipe&&q[4]>=10&&s.cold>=30&&s.heat<40&&q[2]>=10){s.cold-=30;s.lock=s.end}
+  if(q[4]>=10&&s.cold>=30&&s.heat<40&&q[2]>=10){s.cold-=30;s.lock=s.end}
  }
  if(s.bridge&&q[5]>=7&&!s.used&&t>=s.end&&t<s.ready&&s.cells>=200&&
-    (manual||demand&&s.e<s.max-200||check&&q[7]>=7&&demand&&s.e<s.on)){
+    (manual||demand&&s.e<s.max-200)){
   s.cells-=100;s.used=true;s.ready=Math.max(t+1,s.ready-20)
  }
  if(q[3]>=5&&t>=s.stamp&&(s.stampNow||manual&&s.e>=s.max*.95)){s.stamp=t+300;s.contract=t+80}
@@ -323,7 +341,7 @@ export function tick(s,clicks=0,manual=false,demand=0,gift=0){
  let count=0
  if(demand||s.net||s.e<s.max||s.buf<s.limit){
   count=clicks
-  if(s.amp&&t>=s.immune){
+  if(!s.hot&&s.amp&&t>=s.immune){
    s.thermalLoad+=s.autoHeat
    s.manualLoad+=clicks
   }
@@ -340,13 +358,22 @@ export function tick(s,clicks=0,manual=false,demand=0,gift=0){
    count+=c
   }
  }
- const yieldPer=1+s.amp*(t<s.lock?s.chill:s.hot?s.derate:s.heat<40?s.chill:1)+(s.cap?s.extra:0)
- const made=count*yieldPer*(t<s.end?s.pulse:1)+gift
+ let extracted=0
+ if(q[7]&&t>=s.control){
+  extracted=s.extract*(t<s.boostEnd?2:1)
+  s.extracted+=extracted
+  s.control=t+spendCycle(s.extractor,s.interval)
+ }
+ if(q[6]){
+  chargeLayer(s,t)
+  if(s.layers===layerLimit&&(s.h[6]>=10||manual))discharge(s)
+ }
+ const made=count*clickEnergy(s,t)*(t<s.end?s.pulse:1)+gift+extracted
  s.made+=made
  let net=made-demand/10
  if(net<0){
   let draw=Math.min(s.excess,-net);s.excess-=draw;net+=draw
-  const floor=s.protect&&q[9]&&q[6]?s.off:s.bufferFirst&&q[9]>=3?s.max:0
+  const floor=s.bufferFirst&&q[9]>=3?s.max:0
   draw=Math.min(s.buf,Math.max(0,-net-Math.max(0,s.e-floor)))
   s.buf-=draw;net+=draw
   if(s.e+net< -1e-7)return false
@@ -354,23 +381,11 @@ export function tick(s,clicks=0,manual=false,demand=0,gift=0){
  }else{
   if(net)deposit(s,net)
   if(q[9]>=10){
-   const take=Math.max(0,Math.min(s.limit/4-s.buf,s.e-s.on))
+   const take=Math.max(0,Math.min(s.limit/4-s.buf,s.e-s.max*.5))
    s.buf+=take;s.e-=take
   }
  }
  if(q[5])s.cells=Math.max(s.cells,Math.min(q[5]>=7?200:100,s.cells+count))
- if(q[6]){
-  if(s.e>=s.on)s.cap=true
-  if(s.e<s.off){
-   if(!s.below){
-    s.grace=q[6]>=3?20:0
-    if(s.pipe&&q[4]>=10&&s.cold>=30&&s.grace&&t>=s.end&&t<s.ready&&s.lastPipe!==s.fires){
-     s.cold-=30;s.grace+=20;s.lastPipe=s.fires
-    }
-   }
-   if(++s.below>=s.grace)s.cap=false
-  }else s.below=0
- }else s.below=0
  if(s.time%10===0)thermalTick(s)
  return true
 }
@@ -380,6 +395,7 @@ export function probe(state,seconds=600,demand=1500,samples){
  const s={...state,crew:state.crew.map(w=>({...w,remaining:0}))}
  configure(s)
  let min=s.e,tail=0,low=Infinity,first=Infinity
+ s.boostEnd=0
  const start=s.time
  const stride=Math.max(1,Math.floor(seconds*10/180))
  let valley=s.e+s.buf

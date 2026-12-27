@@ -1,7 +1,7 @@
-import {payroll,paydayMs,salary} from './economy/model.mjs'
-import {ARTIFACT,modules,workerRank} from './lab.js?v=23'
-import {extra} from './production-log.js?v=30'
-import {t,compact,locale,numberFormatter} from './i18n.js'
+import {payroll,paydayMs,salary} from './economy/model.mjs?v=23'
+import {ARTIFACT,modules,workerRank} from './lab.js?v=63'
+import {extra} from './production-log.js?v=4'
+import {t,compact,locale,numberFormatter} from './i18n.js?v=26'
 import {line,renderTip} from './tooltip.js?v=23'
 
 const $=id=>document.getElementById(id)

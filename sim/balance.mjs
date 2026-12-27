@@ -53,7 +53,7 @@ if(!v.replay){
   const failed=batch.length-ok.length
   if(early||failed)rejected=true
   rows.push({clicks,n:batch.length,early,failed,min:q('time',0),median:q('time'),p90:q('time',.9),
-   firstAI:q('firstAI'),at45:q('at45'),at400:q('at400'),at750:q('at750'),gap:q('gap'),quiet:q('quiet')})
+   firstAI:q('firstAI'),at45:q('at45'),at100:q('at100'),at165:q('at165'),at700:q('at700'),autoRelease:ok.filter(r=>r.autoRelease).length,lateGap:q('lateGap',.9),gap:q('gap'),quiet:q('quiet')})
  }
  console.table(rows)
 }

@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {fresh,configure,person,tick,probe,cost,sell,deposit,shiftOffer,shiftCount,rarities} from '../src/economy/model.mjs'
+import {clickEnergy,ventClick,fresh,configure,person,tick,probe,cost,sell,deposit,shiftOffer,shiftCount,rarities,discharge,dischargeValue} from '../src/economy/model.mjs'
 import {response,play,prices} from '../sim/routes.mjs'
 
 function example(n,charge=10020,resonator=true,buffer=0){
  const s=fresh()
  s.crew=Array.from({length:n},()=>person(0,10))
  s.h=[n,10,10,0,10,resonator?10:0,10,0,0,buffer?8:0]
- // S9 still needs a buffer at the activation threshold. S10 now covers the dip.
+ s.h[7]=8
  s.h[6]=9
  s.crew.push(person(6,9))
  s.bridge=false;s.e=charge;s.buf=buffer
@@ -100,10 +100,33 @@ test('a trained valve cannot sustain an undersized cooler against a level ten am
  s.h=[1,0,10,10,1,0,0,0,0,0]
  s.crew=[person(0),person(4,5)]
  configure(s)
- for(let i=0;i<36000;i++)tick(s)
- assert.ok(s.hot)
+ let downtime=0
+ for(let i=0;i<36000;i++){tick(s);if(s.hot)downtime++}
+ assert.ok(downtime>0&&downtime<36000)
  assert.equal(s.vent,0)
  assert.equal(s.q[4],1)
+})
+test('shutdown removes all amplification until zero even with clicks, a cold lock or a rebuild',()=>{
+ const s=fresh()
+ s.h[2]=1;s.h[3]=10
+ s.crew=[person(0),person(2)]
+ configure(s)
+ s.heat=99.5
+ for(let k=0;k<10;k++)tick(s)
+ assert.equal(s.heat,100)
+ s.lock=500
+ assert.equal(clickEnergy(s),1)
+ for(let k=0;k<80;k++)tick(s,1)
+ assert.equal(s.heat,60)
+ configure(s)
+ assert.equal(clickEnergy(s),1)
+ assert.ok(ventClick(s))
+ assert.equal(s.heat,50)
+ for(let k=0;k<99;k++)tick(s,1)
+ assert.equal(clickEnergy(s),1)
+ tick(s,1)
+ assert.equal(s.heat,0)
+ assert.equal(clickEnergy(s),2)
 })
 test('battery coverage depends on the working stage and preserves five seconds when matched',()=>{
  const s=example(10)
@@ -115,7 +138,7 @@ test('battery coverage depends on the working stage and preserves five seconds w
  configure(s)
  assert.ok(s.max>=5*s.base)
 })
-test('mentoring requires installed channels and an active controller reduces pulse downtime',()=>{
+test('mentoring requires installed channels and an Extractor does not change pulse downtime',()=>{
  const s=fresh()
  s.crew=[person(8,10),person(5,3),person(7,5)]
  s.h[5]=5;s.h[8]=1
@@ -129,7 +152,7 @@ test('mentoring requires installed channels and an active controller reduces pul
  s.h[5]=4
  configure(s)
  assert.equal(s.q[5],4)
- assert.ok(s.pause<delay)
+ assert.equal(s.pause,delay)
 })
 test('the chart samples reserves on a clone and records the failure point',()=>{
  const s=example(5,4008),samples=[]
@@ -144,15 +167,12 @@ test('automatic output alone must hold the line and the probe must not mutate th
  assert.equal(probe(s).ok,true)
  assert.deepEqual(s,snap)
  assert.equal(probe(example(8,10020,false)).ok,false)
- assert.equal(probe(example(5)).ok,true)
- assert.equal(probe(example(5,4008)).ok,false)
- const b=example(5,4008,true,4500)
- assert.equal(probe(b).ok,true)
- b.protect=false
- assert.equal(probe(b).ok,false)
+ assert.equal(probe(example(7)).ok,true)
+ assert.equal(probe(example(7,100)).ok,false)
+
 })
 test('energy conservation across pulses, overflow and a live load',()=>{
- const s=example(6,10020,true,4500)
+ const s=example(7,10020,true,4500)
  s.h[3]=10;configure(s)
  const energy=s.e+s.buf
  for(let i=0;i<6000;i++)assert.ok(tick(s,0,false,1500))
@@ -177,17 +197,22 @@ test('automatic release policy can keep working after more than one transfer',()
  assert.ok(r.ok&&r.moves>=2)
 })
 
-test('overtime rolls each card separately and preserves the original common profiles',()=>{
+test('overtime rolls one rarity per clock and keeps three distinct profiles',()=>{
  const s={time:750,passSeed:1}
  const draw=()=>[0,1,2].map(i=>shiftOffer(s,i))
  assert.deepEqual(draw().map((o,i)=>[o.factor,shiftCount(0,i,o.rarity)]),[[2,40],[3,30],[1.5,60]])
  s.passSeed=383
- assert.deepEqual(draw().map((o,i)=>[o.rarity,o.factor,shiftCount(0,i,o.rarity)]),[[1,2,80],[2,4,60],[3,2,180]])
+ assert.deepEqual(draw().map((o,i)=>[o.rarity,o.factor,shiftCount(0,i,o.rarity)]),[[1,2,80],[1,3,60],[1,1.5,120]])
  const counts=[0,0,0,0]
- for(s.passSeed=0;s.passSeed<10000;s.passSeed++)for(const o of draw())counts[o.rarity]++
- counts.forEach((n,i)=>assert.ok(Math.abs(n/300-rarities[i].chance)<1))
+ for(s.passSeed=0;s.passSeed<10000;s.passSeed++){
+  const [first,second,third]=draw()
+  assert.equal(second.rarity,first.rarity)
+  assert.equal(third.rarity,first.rarity)
+  counts[first.rarity]++
+ }
+ counts.forEach((n,i)=>assert.ok(Math.abs(n/100-rarities[i].chance)<1))
 })
-test('checks and pulses spend one action independently, with no idle drain',()=>{
+test('extraction cycles and pulses spend one action independently, with no idle drain',()=>{
  const s=fresh()
  s.h[5]=s.h[7]=5
  s.crew=[5,7].map(job=>({...person(job,5),shiftJob:job,shift:0,rarity:0,remaining:2}))
@@ -222,21 +247,38 @@ test('a legacy split preference cannot sell from the battery, manual split still
  assert.equal(r.e,r.max/2)
  assert.ok(r.cash>0)
 })
-test('coordinated auto-fire waits for charge, respects hold and vents on launch',()=>{
+test('Resonator auto-fire respects hold without a battery threshold',()=>{
  const r=coordinatedRoom(5)
  r.cells=100
- r.heat=70
- tick(r)
- assert.equal(r.fires,0)
  r.holdFire=true
- r.e=r.max
- r.cap=true
  tick(r)
  assert.equal(r.fires,0)
  r.holdFire=false
  tick(r)
  assert.equal(r.fires,1)
- assert.ok(r.heat<60)
+})
+test('a Capacitor compounds one layer per second, sells overflow and self-releases at H10',()=>{
+ const r=fresh()
+ r.h[0]=5;r.h[6]=9;r.h[3]=10
+ r.crew=[person(6,9)]
+ configure(r)
+ for(let i=0;i<10;i++)tick(r)
+ assert.equal(r.charge,1)
+ for(let i=0;i<10;i++)tick(r)
+ assert.equal(r.charge,2+r.growth)
+ for(let i=0;i<90;i++)tick(r)
+ assert.equal(r.layers,10)
+ const value=dischargeValue(r)
+ assert.equal(value,1.5*r.charge)
+ r.e=r.max
+ assert.equal(discharge(r),value)
+ assert.equal(r.sold,value)
+ assert.ok(r.cash>0)
+ assert.equal(discharge(r),0)
+ r.h[6]=10;configure(r)
+ for(let i=0;i<100;i++)tick(r)
+ assert.equal(r.layers,0)
+ assert.ok(r.sold>value)
 })
 test('contracts begin on actual pulse surplus and require a qualified seller',()=>{
  for(const level of [0,3,5]){
@@ -264,15 +306,39 @@ test('an imminent pulse can defer automatic export until the first surplus of th
  assert.equal(r.contract,r.time+80)
 })
 test('buffer routing conserves charge and respects the selected storage priority',()=>{
- for(const protect of [true,false]){
+ for(const bufferFirst of [true,false]){
   const r=coordinatedRoom(7)
-  r.protect=protect
-  r.e=r.on-30
-  r.buf=50
-  r.cells=100
-  tick(r)
-  assert.equal(r.buf,protect?20:50)
-  assert.equal(r.e+r.buf,r.on+20)
-  assert.equal(r.fires,protect?1:0)
+  r.control=10;r.bufferFirst=bufferFirst
+  r.e=100;r.buf=50
+  tick(r,0,false,300)
+  assert.equal(r.buf,bufferFirst?20:50)
+  assert.equal(r.e+r.buf,120)
  }
+})
+
+test('surplus fee becomes a premium after working level 20 without draining storage',async()=>{
+ const {sellerAdjustment}=await import('../src/economy/model.mjs')
+ const {effect}=await import('../src/shift.js')
+ const expected=[-90,-70,-56,-46,-38,-31,-25,-20,-15,-10]
+ for(let level=1;level<=30;level++){
+  const adjustment=level<=10?expected[level-1]:level-20
+  assert.equal(sellerAdjustment(level),adjustment)
+  const s=fresh()
+  s.h[3]=level
+  s.crew=[person(3,level)]
+  configure(s)
+  s.e=s.max
+  deposit(s,1)
+  assert.equal(s.e,s.max)
+  const contract=level>=7?1.1:1
+  assert.ok(Math.abs(s.cash-(100+adjustment)/100*(1+s.b[3])*contract)<1e-10)
+ }
+ assert.match(effect(5,10),/Fee 10%/)
+ assert.match(effect(5,20),/No fee/)
+ assert.match(effect(5,21),/Premium [+]1%/)
+ const s=fresh()
+ s.h[3]=5
+ configure(s)
+ assert.equal(s.stage[3],3)
+ assert.equal(s.net,.44)
 })

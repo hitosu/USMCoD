@@ -13,11 +13,11 @@ main{
 }
 section,aside{min-height:0;min-width:0;height:auto;align-self:stretch}
 #room{position:absolute;inset:0;width:100%;height:100%}
+#room:focus{outline:none}
 footer{flex-wrap:nowrap;min-height:38px;padding:3px 10px}
 #shift{min-width:0;padding:3px 5px}
 #message{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#guide:not([hidden]){min-height:0;max-height:36%;overflow:auto;flex:none}
-#guide,#bottom,.sideScroll{min-width:0}
+#bottom,.sideScroll{min-width:0}
 aside>nav,#loadControl{flex:none}
 #bottom{max-height:17%;overflow:auto}
 @media (orientation:portrait){
@@ -50,10 +50,6 @@ aside>nav,#loadControl{flex:none}
  aside{gap:4px;padding:5px;font-size:12px}
  aside>nav [role=tab],:lang(ru) aside>nav [role=tab]{font-size:clamp(10px,1.36vw,13px);min-height:30px;padding:5px 1px 7px}
  aside>nav [role=tab].active{min-height:33px}
- #guide:not([hidden]){grid-template-columns:40px 1fr;gap:3px;font-size:11px;padding:4px}
- #guide p{margin-top:3px;line-height:1.18}
- #guide b{padding-right:26px}
- #guide button{width:25px;height:25px;font-size:14px}
  #list h4,#list p{margin:6px 0;letter-spacing:0}
  aside small,#list .row small{font-size:11px}
  #list button:not(.close,[data-worker],[role=tab]),#loadControl #supply{
@@ -85,16 +81,6 @@ aside>nav,#loadControl{flex:none}
  #loadControl #supply{display:flex;align-items:center;gap:3px;justify-content:space-around;font-size:10px;line-height:1.15}
  #supply .loadNumbers{margin:0;flex:none;width:63%;padding-inline:3px}
  #supply .loadNumbers>:nth-child(3n+2){padding-right:4px}
-}
-@media (max-height:640px),(max-width:420px){
- #guide:not([hidden]){
-  grid-template-columns:28px 1fr;gap:2px 4px;max-height:44%;
-  font-size:clamp(10px,1.35vw,12px);padding:3px 5px
- }
- #guide>div{display:contents}
- #guide b{padding-right:23px;line-height:1.1}
- #guide p{grid-column:1/-1;line-height:1.15;margin:0}
- #guide button{width:24px;height:24px;font-size:14px}
 }
 @container (width < 245px){
  #list #machines .upgradeRow,#list .upgradeRow{grid-template-columns:20px 23px minmax(0,1fr) 88px;gap:2px}

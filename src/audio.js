@@ -4,10 +4,10 @@ const effects={
  'lift-male':['lift-male',.85,1,.3],'lift-female':['lift-female',.85,1,.3],
  tap:['tap',1.32,1,0],clickLayer:['servo',.39,1.32,0],worker:['tap',.21,.84,.19],arm:['servo',.12,1,.24],
  amp:['pulse',.065,1.5,.44],wheel:['servo',.08,.55,.55],resonance:['pulse',.11,.92,.39],
- capacitor:['pulse',.055,.66,.54],battery:['device',.4,1.42,.25],
+ extractor:['device',.04,.75,.6],capacitor:['pulse',.055,.66,.54],battery:['device',.4,1.42,.25],
  device:['device',.85,1,0],sell:['sell',1.2,1,0],stream:['stream',.085,1,0]
 }
-const stations=['arm','battery','amp','wheel','resonance','stream','capacitor']
+const stations=['extractor','battery','amp','wheel','resonance','stream','capacitor']
 export function createSound(error){
  let ctx,room='artifact',music,streamTimer
  let muted=localStorage.getItem('quiet')==='1'

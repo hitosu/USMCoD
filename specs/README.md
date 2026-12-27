@@ -17,6 +17,6 @@
 
 ## Notation
 
-H is the purchased hardware level. S is its active working stage. P is the personal rank including the room signal and individual mentoring. Q is the skill rank after AI, capped at H on equipment. The local human bonus is b. E is energy.
+H is the purchased hardware level. S is its active working stage. P is the permanent personal rank. Q is the skill rank after AI, capped at H on equipment. The local human bonus is b. E is energy.
 
 [Facility](facility.md) separates current map behavior from the proposed research room. The [fastest measured policy](../sim/fastest.json) is a replay fixture, not a guaranteed minimum.

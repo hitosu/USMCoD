@@ -70,3 +70,9 @@ test('journal variants match across languages and rotate independently',async()=
   assert.notEqual(logLine(key,args),cycle.at(-1))
  }
 })
+
+test('reloading an open briefing does not duplicate old journal entries or hide repeat sales',()=>{
+ const events=['CL-4RK · Compliance — Charge','Sold','CL-4RK · Compliance — Charge','Sold']
+ const storage={getItem:()=>JSON.stringify(events.map((text,at)=>({at,text})))}
+ assert.deepEqual(journalBooks(storage,'test').room.events.map(e=>e.text),events.slice(0,2).concat('Sold'))
+})

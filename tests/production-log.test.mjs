@@ -38,3 +38,13 @@ test('only staff below the installed level after relay bonuses need a triangle',
  assert.equal(belowStation(s,{job:RELAY,level:5},1),true)
  assert.equal(belowStation(s,{job:-1,level:1},0),false)
 })
+
+test('extraction and capacitor releases have separate production rows',()=>{
+ const log=productionLog(0)
+ log.record(null,{unit:1,cap:0,pulse:1},{hits:1,stored:100,overflow:0,extracted:30,discharged:50})
+ log.next()
+ const r=log.snapshot()
+ assert.equal(r.total.energy[0],30)
+ assert.equal(r.total.energy[6],50)
+ assert.equal(r.energyRate,100)
+})

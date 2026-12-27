@@ -69,11 +69,23 @@ test('hidden worker checkpoints, handles a delayed arrival and catches up after 
  advanceRoom(ref,1.25)
  delete ref.crew.at(-1).running
  rebuild(ref)
- advanceRoom(ref,7199.5)
+ // This level-one seller cannot always cover the full payroll. Settle the
+ // reference wallet on each boundary, including the first partial minute.
+ let paid=0
+ for(let minute=0;minute<120;minute++){
+  advanceRoom(ref,minute===0?58.75:60)
+  const payment=Math.min(12,Math.floor(ref.money))
+  ref.model.cash-=payment
+  ref.money-=payment
+  paid+=payment
+ }
+ advanceRoom(ref,.75)
  for(const key of ['hits','energy'])assert.equal(latest.state[key],ref[key],key)
  const payroll=120*3*(1+3)
- assert.equal(latest.payday.paid,payroll)
- assert.ok(Math.abs(latest.state.money-(ref.money-payroll))<1e-6)
+ assert.equal(latest.payday.due,payroll)
+ assert.equal(latest.payday.paid,paid)
+ assert.ok(paid>0&&paid<payroll)
+ assert.ok(Math.abs(latest.state.money-ref.money)<1e-6)
 })
 
 function activeLab(){
