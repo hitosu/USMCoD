@@ -1,5 +1,5 @@
 import {actionKey} from './action-icons.js'
-import {t as tr,locale,number,money,compact,language,saveLanguage} from './i18n.js?v=49'
+import {t as tr,locale,number,money,compact,language,saveLanguage} from './i18n.js?v=51'
 import {liftVoice} from './names.js?v=24'
 import {displayName as name} from './personnel-names.js'
 import {coins,coinHTML} from './coins.js?v=23'
@@ -12,7 +12,7 @@ import {createSound} from './audio.js?v=60'
 import {frameLoop} from './frames.js'
 import {roomSize,roomBackground} from './room-view.js'
 import {facility} from './map.js?v=47'
-import {statistics} from './performance.js?v=52'
+import {statistics} from './performance.js?v=54'
 import {upgradePlan,RELAY,nextRelay,unlocked,belowStation,trainingEffect,hasVacancy,workingAt} from './lab.js?v=63'
 import {guide} from './guide.js?v=34'
 import {badge,aiChip,instrument,bufferGauge} from './display.js?v=6'
@@ -26,7 +26,7 @@ import {salary,payroll,machineAI,passInterval,passLifetime,passAge,eligibleShift
 import {station,tapCooldown,overtimeInfo} from './economy/play.mjs?v=24'
 import {courseQuote} from './lab.js?v=63'
 import {backup,readBackup} from './backup.js?v=4'
-import {clearance,clearanceTip,clearanceCard,effect,mentorTip,abilityTip,stationTooltip,describeStation,stationNumbers,stationControls,refreshStation,loadReport} from './shift.js?v=50'
+import {clearance,clearanceTip,clearanceCard,effect,mentorTip,abilityTip,stationTooltip,operatorEffect,describeStation,stationNumbers,stationControls,refreshStation,loadReport} from './shift.js?v=51'
 window.shiftStartup?.('modules ready',{locale})
 const $=id=>document.getElementById(id)
 const room=$('room'),ctx=room.getContext('2d'),cursor=$('cursor'),hand=cursor.getContext('2d')
@@ -1547,7 +1547,7 @@ function explain(el){
   return [line('title',tr(modules[focus][0])),tr('handoffTip'),
    line(ai<from?'warning':'base',tr('workingStage')+' '+from+' → '+ai),
    focus===1?change(tr('storageLabel'),number(Math.floor(m.max))+' E',number(Math.floor(after.max))+' E'):change(tr('performance'),effect(focus,from,s.artifactLevel),effect(focus,ai,s.artifactLevel)),
-   line('warning',tr('bonusLocal')+' +'+number(Math.floor(m.bonus[focus]*100)/100)+'% → 0%'),
+   {...change(operatorEffect(focus),number(Math.floor(m.bonus[focus]*100)/100)+'%','0%'),loss:true},
    tr('handoffReturn'),reserveFull(s)?line('warning',tr('reserveFull')):null]
  }
  const mentor=el.closest('[data-mentor]')
@@ -1610,9 +1610,9 @@ function explain(el){
     const from=m.levels[i],to=after.levels[i]
     if(from!==to)rows.push(...compareModule(i,m,after))
     const bonus=n=>number(Math.floor(n*100+1e-8)/100)+'%'
-    if(m.bonus[i]!==after.bonus[i])rows.push(change(tr('bonusLocal'),bonus(m.bonus[i]),bonus(after.bonus[i])))
+    if(m.bonus[i]!==after.bonus[i])rows.push(change(operatorEffect(i),bonus(m.bonus[i]),bonus(after.bonus[i])))
     if(![RELAY,6,0].includes(i))for(const threshold of [3,5,7,10]){
-     if(from<threshold&&threshold<=to&&!(station[i]===9&&threshold===5))
+     if(from<threshold&&threshold<=to&&!(i===8&&threshold===5)&&!(i===1&&threshold===10))
       rows.push(line('bonus',tr('mentorSkill'+station[i]+'_'+threshold)))
     }
    }else rows.push(line('warning',tr(stationStatus(i))))
@@ -1642,8 +1642,9 @@ function explain(el){
     {...w,level:w.level+plan.target-workerRank(w,plan.training.aura,plan.training.mentees)}:w):s.crew
    const after=stats({...s,levels,crew})
    const ai=machineAI(n)
-   const working=!ai&&machineAI(n+1)&&!m.levels[i]?[]:compareModule(i,m,after)
-   return [upgradeTip,i===6&&n===9&&line('bonus',tr('dischargeUnlock')),trainingTip,...stationShifts(i),tr(i===6&&n>=9?'capacitorDetails':modules[i][0]+'Tip'),ai&&change(tr('aiLabel'),ai,machineAI(n+1)),...working,line('base',tr('atRated')),...compareModule(i,{levels:s.levels},{levels}),late(n),priceTip]
+   const working=compareModule(i,m,after)
+   const potential=after.levels[i]<n+1?[line('base',tr('atRated')),...compareModule(i,{levels:s.levels},{levels})]:[]
+   return [upgradeTip,i===6&&n===9&&line('bonus',tr('dischargeUnlock')),trainingTip,...stationShifts(i),tr(i===6&&n>=9?'capacitorDetails':modules[i][0]+'Tip'),ai&&change(tr('aiLabel'),ai,machineAI(n+1)),...working,...potential,late(n),priceTip]
   }
  }
  if(el.closest('strong,.meter'))return [line('title',number(s.energy)+' / '+number(m.max)),m.auto?tr(m.sellerAdjustment>0?'surplusPremiumTip':m.sellerAdjustment===0?'noFeeTip':'overflowTip',{n:Math.abs(m.sellerAdjustment)}):tr('energyTip')]

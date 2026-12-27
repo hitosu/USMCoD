@@ -1,6 +1,6 @@
 import {actionKey} from './action-icons.js'
 import {displayName} from './personnel-names.js'
-import {t,money,number,compact,numberFormatter} from './i18n.js?v=49'
+import {t,money,number,compact,numberFormatter} from './i18n.js?v=51'
 import {line,change,renderTip} from './tooltip.js'
 import {modules,ARTIFACT,price,staffing} from './lab.js?v=63'
 import {metrics,station,tapCooldown,requirement,available,testRoom,salesQuote} from './economy/play.mjs?v=24'
@@ -58,16 +58,15 @@ export function sellerTooltip(s){
  const title=line('title',t(modules[5][0])+' · '+t('lv',{n:s.levels[5]}))
  const story=line('story',t('converterStory'))
  const rule=line('base',t('surplusRule'))
- if(!r.stage[3])return [title,line('warning',t(s.paused?.[5]?'paused':'vacant')),rule,t('saleTerms'),story]
+ if(!r.stage[3])return [title,line('warning',t(s.paused?.[5]?'paused':s.crew?.some(w=>w.job===5&&w.running)?'returning':'vacant')),rule,t('saleTerms'),story]
  const active=r.time<r.contract
  const extra=r.q[3]>=3?blockBonus(r.stage[3])+(r.q[3]>=10?2:0):0
  const total=r.net*100*(active?1.1:1)+extra
  const adjustment=sellerAdjustment(r.stage[3])
  const fee=adjustment<0?t('feeLabel')+' '+(-adjustment)+'%':adjustment?t('surplusPremium',{n:adjustment}):t('noFee')
- const terms=[fee]
- if(r.stage[1])terms.push(t('saleBattery',{n:5*Math.min(10,r.stage[1])}))
- if(r.b[3])terms.push(t('saleOperator',{n:fmt(100*r.b[3])}))
- const rows=[title,line('output',t('surplusQuote',{sum:'🪙'+fmt(total+1e-9)})),rule,line('base',terms.join(' · '))]
+ const rows=[title,line('output',t('surplusQuote',{sum:'🪙'+fmt(total+1e-9)})),rule,line('base',fee)]
+ if(r.stage[1])rows.push(line('base',t('saleBattery',{n:5*Math.min(10,r.stage[1])})))
+ if(r.b[3])rows.push(line('base',t('saleOperator',{n:fmt(100*r.b[3])})))
  if(extra)rows.push(line('base',t('sellBlock',{n:extra})))
  rows.push(line('note',t('saleTerms')),line('bonus',t('saleClick',{n:r.q[3]>=5?8:3})))
  if(active)rows.push(line('bonus',t('surplusActive',{n:(r.contract-r.time)/10})))
@@ -137,6 +136,10 @@ function stationYield(r,m,i){
   default:return effect(i,m.levels[i],r.h[0])
  }
 }
+const bonusKeys=['operatorOutput','operatorCapacity','operatorHeat','operatorHeat','operatorRecovery','operatorPrice','operatorGrowth','bonusLocal','operatorStorage']
+export function operatorEffect(i){
+ return t(bonusKeys[i])
+}
 const progression=['extractSteps','batterySteps','ampSteps','coolSteps','pulseSteps',null,'capSteps',null,'bufferSteps']
 export function stationTooltip(s,m,i,shifts=[]){
  if(i===5)return sellerTooltip(s)
@@ -146,7 +149,7 @@ export function stationTooltip(s,m,i,shifts=[]){
  const slots={slots:staffing(s,i)}
  if(cube)return [title,line('output',t('cubeYield',{n:fmt(m.unit*m.pulse),rate:fmt(m.rate*m.unit*m.pulse)})),
   line('base',t('cubeSpeed',{n:fmt(m.rate)})),slots,...shifts,line('note',t('cubeSteps')),
-  line('base',t('artifactTip')),line('bonus',t('cubeAction')),story]
+  line('base',t('artifactTip')),line('bonus',t('cubeAction')+(r.h[0]>=2?' '+t('cubeHold'):'')),story]
  const level=m.levels[i]
  if(!level)return [title,line('warning',t(s.paused?.[i]?'paused':s.crew.some(w=>w.job===i&&w.running)?'returning':'vacant')),
   slots,line('note',t(key+'Tip')),story]
@@ -157,7 +160,7 @@ export function stationTooltip(s,m,i,shifts=[]){
  if(ai&&!m.bonus[i])terms.push(t('staffAIActive',{n:ai}))
  else{
   if(level!==s.levels[i])terms.push(t('workingStage')+' '+level)
-  if(m.bonus[i])terms.push(t('bonusLocal')+' +'+fmt(m.bonus[i])+'%')
+  if(m.bonus[i])terms.push(operatorEffect(i)+' '+fmt(m.bonus[i])+'%')
   if(ai)terms.push(t('staffAI',{n:ai}))
  }
  if(terms.length)rows.push(line('base',terms.join(' · ')))
@@ -197,7 +200,7 @@ export function describeStation(s,m,i){
  thermal&&r.rate>0&&line(balance>0?'warning':'bonus',t(balance>0?'coolingShort':balance<0?'coolingOK':'coolingEven')),
  thermal&&line('base',t('manualHeat',{n:heatPerClick})),
  i===3&&r.q[4]>=5&&line('bonus',t('valve',{n:valvePower(r.stage[4],r.q[2])})),
- !!m.bonus[i]&&line('bonus',t('bonusLocal')+' +'+fmt(m.bonus[i])+'%')]
+ !!m.bonus[i]&&line('bonus',operatorEffect(i)+' '+fmt(m.bonus[i])+'%')]
 }
 export function mentorTip(s,m,id){
  const r=s.model,worker=r.crew.find(w=>w.id===id),slots=mentorSlots(r.stage[8])
@@ -219,7 +222,7 @@ export function mentorTip(s,m,id){
  }else{
   const base=left.levels[i],target=right.levels[i]
   rows.push(change(t('workingStage'),base,target),line('output',effect(i,base)+(base===target?'':' → '+effect(i,target))))
-  if(left.bonus[i]!==right.bonus[i])rows.push(change(t('bonusLocal'),fmt(left.bonus[i])+'%',fmt(right.bonus[i])+'%'))
+  if(left.bonus[i]!==right.bonus[i])rows.push(change(operatorEffect(i),fmt(left.bonus[i])+'%',fmt(right.bonus[i])+'%'))
   if(target>base&&unlock(j,target))rows.push(line('bonus',t('mentorSkill'+j+'_'+target)))
  }
  if(active){
@@ -260,13 +263,14 @@ export function abilityTip(s,key){
  if(key==='stamp')return line('bonus',t('contractTip'))
  const title=line('title',t(key))
  if(['pulseAuto','bridge','routePulse'].includes(key))return [title,t(key+'Toggle')]
+ if(key==='fire')return [title,t('nextPulse',{factor:fmt(r.pulse),seconds:r.q[5]>=10&&r.fires%3===2?9:6}),readout(r,4),t('fireAction')]
  if(key==='charge'){
   const draw=Math.max(0,Math.min(r.e,r.limit-r.buf))
   return [title,draw?t('chargeAction',{n:fmt(draw),left:fmt(r.e-draw)}):t(r.buf>=r.limit?'bufferFullHint':'batteryEmptyHint')]
  }
  if(key==='splitSale'){
   const quote=salesQuote(s,true)
-  return [title,quote?t('splitSaleAction',{sum:money(quote)}):t('splitBlocked')]
+  return [title,quote?t('splitSaleAction',{sum:money(quote)}):t('splitBlocked'),quote?t(r.q[1]>=7?'splitPremium':'splitNoPremium'):null]
  }
  return [title,t(key+'Action')]
 }

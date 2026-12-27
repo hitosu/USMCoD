@@ -102,6 +102,31 @@ test('seller hover quotes net proceeds and applies the contract before the block
  assert.equal(tip().at(-1).role,'story')
 })
 
+test('the seller explains the capped Battery premium already included in the quote',()=>{
+ const r=fresh()
+ r.h[1]=r.h[3]=20
+ configure(r)
+ const s={model:r,levels:[0,20,0,0,0,20]}
+ const tip=sellerTooltip(s)
+ assert.match(tip[1].text,/🪙164$/)
+ assert.ok(tip.some(row=>/Battery.*surplus.*50%.*includes/.test(row.text)))
+ r.h[1]=0
+ configure(r)
+ assert.ok(!sellerTooltip(s).some(row=>/Battery raises/.test(row.text)))
+})
+
+test('the pulse action previews the next duration and shows charge separately',()=>{
+ const r=fresh()
+ r.h[5]=10
+ configure(r)
+ for(const fires of [0,1,2,3,5]){
+  r.fires=fires
+  const tip=abilityTip({model:r},'fire')
+  assert.ok(tip[1].includes(fires%3===2?'9 s':'6 s'))
+  assert.match(tip[2],/0 \/ 200/)
+ }
+})
+
 test('room and statistics tooltips present output, action and story in that order',()=>{
  for(const level of [1,5,10,20]){
   const r=fresh()

@@ -99,7 +99,7 @@ Accumulate 100 effective clicks. Click the machine to multiply the entire click 
 
 - **Q3.** Firing still requires 100 clicks but spends only 80.
 - **Q5.** Auto-fire when charged and ready. The player can hold fire.
-- **Q7.** Capacity rises to 200. During a supply gap, spend 100 from a full double charge to shorten recovery by up to two seconds, once per cycle. This bridge can be disabled.
+- **Q7.** Capacity rises to 200. During the load test, when the Battery is more than 200 E below capacity, spend 100 from a full double charge to shorten recovery by up to two seconds, once per cycle. This bridge can be disabled.
 - **Q10.** Every third pulse lasts three additional seconds.
 
 ### Chen Capacitor

@@ -1,7 +1,7 @@
 import {payroll,paydayMs,salary} from './economy/model.mjs?v=23'
 import {ARTIFACT,modules,workerRank} from './lab.js?v=63'
 import {extra} from './production-log.js?v=4'
-import {t,compact,locale,numberFormatter} from './i18n.js?v=26'
+import {t,compact,locale,numberFormatter} from './i18n.js?v=51'
 import {line,renderTip} from './tooltip.js?v=23'
 
 const $=id=>document.getElementById(id)
@@ -189,8 +189,8 @@ export function statistics(engine,{icon,portrait,plate,name,story,overtimeTip,ac
   person.setAttribute('aria-label',t('workerHeading',{name:name(w),n:rank}))
   person.append(plate(rank),portrait(w))
   inspect(person,()=>[
-    line('title',name(w)),
-    line('person',t('boosted',{base:w.level,aura:rank-w.level,total:rank})),
+    line('title',t('workerHeading',{name:name(w),n:rank})),
+    rank!==w.level&&line('person',t('boosted',{base:w.level,aura:rank-w.level,total:rank})),
     line('price',t('wagePersonal',{n:salary(w.level)})),...overtimeTip(w),w.running&&line('warning',t('returning')),line('story',story(w))
   ])
   return person
