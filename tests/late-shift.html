@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Late shift fixture</title>
+<p>Preparing an isolated load test…</p>
+<script type="module">
+import {ARTIFACT,modules,fresh} from '../src/lab.js'
+import {recruit} from '../src/names.js'
+const s={...fresh(),started:true,artifactLevel:10,levels:modules.map(()=>10),energy:10000,money:1000000}
+for(let i=0;i<10;i++)s.crew.push({...recruit(s.crew),job:ARTIFACT,level:10,slot:i})
+localStorage.setItem('usmcod.qa.shift.late',JSON.stringify(s))
+location.replace('../?test=late')
+</script></html>

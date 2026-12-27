@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Object 001 · Machine animations</title>
+<style>
+body{background:#0c1725;color:#d6e9ea;font:16px monospace;margin:24px}
+h1{font-size:20px}
+main{display:grid;grid-template-columns:repeat(10,minmax(78px,112px));gap:3px;overflow:auto}
+section{text-align:center;background:#163947;padding:8px 0}
+canvas{display:block;width:100%;margin:8px 0}
+button{padding:10px 18px;margin:0 8px 16px 0;background:#273648;color:inherit;border:1px solid #536c80;font:inherit}
+[aria-pressed=true]{background:#81e2c0;color:#0c1725}
+</style>
+<h1>Object 001 · Machine animations</h1>
+<button aria-pressed="false">Idle</button><button aria-pressed="true">Working</button>
+<main></main>
+<script type="module">
+import {loadTier,frameIndex} from '../src/machines.js'
+let working=true
+const buttons=document.querySelectorAll('button')
+buttons.forEach((b,j)=>b.onclick=()=>{
+ working=!!j
+ buttons.forEach((button,i)=>button.setAttribute('aria-pressed',i===j))
+})
+const render=[]
+function animate(time){
+ for(const paint of render)paint(time)
+ requestAnimationFrame(animate)
+}
+requestAnimationFrame(animate)
+for(let level=1;level<=10;level++){
+ const section=document.createElement('section')
+ section.textContent='Lv. '+level
+ document.querySelector('main').append(section)
+ const frames=await loadTier(level)
+ for(let col=0;col<3;col++){
+  const c=document.createElement('canvas')
+  c.width=c.height=192
+  section.append(c)
+  const g=c.getContext('2d')
+  let last
+  render.push(t=>{
+   const index=frameIndex(col,t,working)
+   if(index===last)return
+   last=index
+   g.clearRect(0,0,192,192)
+   g.drawImage(frames[index],0,0)
+  })
+ }
+}
+</script></html>

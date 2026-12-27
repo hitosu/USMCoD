@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <title>USMCoD</title>
+  <path fill="#081420" d="M8 0 16 4v8l-8 4-8-4V4z"/>
+  <path fill="#ffedcb" fill-rule="evenodd" d="M8 .6 15.3 4.3v7.4L8 15.4.7 11.7V4.3zM8 2.4 2.4 5.2v5.6L8 13.6l5.6-2.8V5.2z"/>
+  <path fill="#b5ffda" d="M8 3.5 12 5.5 8 7.5 4 5.5z"/>
+  <path fill="#66eebc" d="M3.5 6.5 7.5 8.5v4l-4-2z"/>
+  <path fill="#18b2aa" d="M12.5 6.5 8.5 8.5v4l4-2z"/>
+</svg>

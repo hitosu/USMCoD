@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg">
+<title>Ultimate Super Mega Clicker of Doom</title>
+<link rel="preload" href="assets/fonts/ibm-plex-mono-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles/style.css?v=29">
+<link rel="stylesheet" href="styles/console.css?v=38">
+<link rel="stylesheet" href="styles/performance.css?v=38">
+<link rel="stylesheet" href="styles/map.css?v=48">
+<link rel="stylesheet" href="styles/layout.css?v=5">
+<main>
+<header>
+<button type="button" id="globalMenu" disabled><img src="assets/usmcod.webp" alt="USMCoD"></button>
+<button type="button" id="facilityMap" hidden aria-controls="sitePlan" aria-pressed="false"></button>
+<div id="powerBlock"><strong><span id="energy"></span><span class="meter" aria-hidden="true"></span></strong>
+<button type="button" id="sellEnergy" class="mint" hidden disabled>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 2h8l-6 8h5L2 22l3-9H1z"/></svg>
+<span class="coinIcon" aria-hidden="true"></span></button><span id="rate"></span></div>
+<b id="cash"></b>
+<div id="headerTools">
+<button id="statistics" hidden aria-haspopup="dialog" aria-controls="production">
+<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M2 19h20v2H2zM3 11h4v6H3zM10 7h4v10h-4zM17 3h4v14h-4z"/></svg></button></div></header>
+<div class="layout">
+<div id="sitePlan" hidden>
+ <div id="mapWorld">
+  <div id="plannedRoom"><span aria-hidden="true"></span><b id="plannedLabel"></b></div>
+  <div id="liftRoom"><span id="liftLabel"></span></div>
+  <div id="corridor"><i></i></div>
+  <button id="enterLab">
+   <canvas id="labPreview" width="1200" height="900"></canvas>
+   <span id="labValues"><span id="mapLevel"></span><span id="mapRate"></span><span id="mapCash"></span></span>
+  </button>
+ </div>
+ <h2 id="siteTitle"></h2>
+ <div id="mapTools"><button id="zoomOut">−</button><button id="zoomFit"></button><button id="zoomIn">+</button></div>
+</div>
+<section><canvas id="room" width="1200" height="800" tabindex="0"></canvas>
+<button id="labDoor" type="button" hidden aria-controls="sitePlan"></button>
+<div id="popup" hidden></div></section>
+<aside><nav role="tablist"><button role="tab" aria-controls="list" id="actions"></button><button role="tab" aria-controls="list" id="staff"></button><button role="tab" aria-controls="list" id="upgrades"></button></nav>
+<div id="guide" hidden><canvas width="176" height="176"></canvas><div aria-live="polite"><b></b><p></p></div><button class="close">×</button></div>
+<div class="sideScroll"><div id="list" role="tabpanel" tabindex="0"></div><div id="rail" aria-hidden="true" hidden><div></div></div></div><div id="bottom"></div>
+<div class="resetArea" id="loadControl" hidden><button id="supply" aria-haspopup="dialog" aria-controls="loadReport"></button></div></aside>
+</div>
+<footer><b id="object"></b><button id="shift" aria-haspopup="dialog" aria-controls="journal"><b id="shiftLabel"></b><span id="message" role="status"></span></button></footer>
+</main>
+<dialog id="production" aria-labelledby="statsTitle">
+ <div class="journalBar"><h2 id="statsTitle"></h2><span id="statsWindow"></span><button id="closeStats">×</button></div>
+ <div class="statsScroll">
+  <div class="trendPair">
+   <figure class="energyTrend"><figcaption><span id="statsEnergy"></span><b></b></figcaption><canvas width="720" height="110"></canvas></figure>
+   <figure class="cashTrend"><figcaption><span id="statsCash"></span><b></b></figcaption><canvas width="720" height="110"></canvas></figure>
+  </div>
+  <table><thead><tr><th id="statsStation" scope="col"></th><th id="statsCrew" scope="col"></th><th id="energyCol" class="outRate" scope="col"></th><th id="cashCol" class="outCash" scope="col"></th><th id="statsUpgrade" scope="col"></th><th id="statsTrain" scope="col"></th></tr></thead>
+   <tbody></tbody><tfoot><tr><th scope="row" colspan="2" id="statsTotal"></th><td class="outRate"></td><td class="outCash"></td><td colspan="2" class="statsSpacer"></td></tr></tfoot>
+  </table>
+  <details><summary id="statsHelp"></summary><p id="statsNote"></p></details>
+ </div>
+</dialog>
+<dialog id="settings" aria-labelledby="menuTitle">
+ <div class="journalBar"><h2 id="menuTitle"></h2><button id="closeMenu" autofocus>×</button></div>
+ <div class="resetArea" id="toggles">
+  <label for="language"><span id="languageLabel"></span><select id="language"><option lang="en" value="en">English</option><option lang="ru" value="ru">Русский</option></select></label>
+  <button id="sound"></button><button id="music"></button>
+  <button id="exportSave"></button><button id="importSave"></button>
+  <input type="file" id="saveFile" accept=".json,application/json" hidden>
+  <small id="saveMessage" role="status"></small>
+ </div>
+ <div class="resetArea">
+  <p id="warning" hidden></p>
+  <button id="cancelReset" hidden></button>
+  <button id="reset"></button>
+ </div>
+</dialog>
+<dialog id="overtime" aria-labelledby="passTitle">
+ <div class="journalBar"><h2 id="passTitle"></h2><span id="passChoose"></span></div>
+ <div id="passChoices"></div>
+</dialog>
+<dialog id="loadReport" aria-labelledby="loadTitle">
+ <div class="journalBar"><h2 id="loadTitle"></h2><button id="closeReport">×</button></div>
+ <div id="loadDetails"></div>
+ <div class="resetArea" id="handoverArea" hidden><button class="mint" id="handover"></button></div>
+</dialog>
+<dialog id="journal" aria-labelledby="journalTitle">
+ <div class="journalBar"><h2 id="journalTitle"></h2><button id="dismiss">×</button></div>
+ <ol id="entries" tabindex="0"></ol>
+</dialog>
+<canvas width="192" height="160" id="cursor"></canvas>
+<script type="module" src="src/game.js?v=79"></script></html>

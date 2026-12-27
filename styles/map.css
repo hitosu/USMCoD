@@ -1,0 +1,68 @@
+/* Preserve the lab's grid tracks and use both columns for the viewport. */
+.layout{position:relative}
+#powerBlock.facilityPower{display:flex}
+#powerBlock.facilityPower strong{display:none}
+#labDoor{position:absolute;left:41%;width:18%;top:1%;height:11.5%;padding:0;
+ border:0;background:transparent;box-shadow:none;transform:none;touch-action:manipulation}
+#labDoor:focus-visible{outline:2px solid #7ffad6}
+.dragging #labDoor{pointer-events:none}
+.overview>section,.overview>aside{visibility:hidden;pointer-events:none}
+#sitePlan{
+ position:absolute;inset:0;overflow:hidden;touch-action:none;isolation:isolate;
+ border:3px solid #46627f;border-radius:8px;box-shadow:inset 0 0 36px #030b17;
+ background-color:#081522;
+ background-image:linear-gradient(#30526a50 1px,transparent 1px),linear-gradient(90deg,#30526a50 1px,transparent 1px);
+}
+#mapWorld{
+ position:absolute;left:0;top:0;display:grid;grid-template-columns:1fr 4fr;
+ grid-template-rows:3fr 1fr 3fr;aspect-ratio:5/7;container-type:inline-size;
+ box-shadow:none;filter:drop-shadow(0 5px 6px #0008)
+}
+#plannedRoom{
+ grid-area:1/2;position:relative;display:grid;place-content:center;justify-items:center;
+ gap:2cqw;min-width:0;min-height:0;color:#86dcd8;letter-spacing:.12em;
+ font-size:3.5cqw;text-transform:uppercase;border:clamp(1px,.55cqw,3px) dashed #5ba6b2;
+ background:repeating-linear-gradient(135deg,#69d7ea0d 0 2px,transparent 2px 12px),#13446252;
+}
+#plannedRoom span{width:12cqw;aspect-ratio:1;background:currentColor;
+ clip-path:polygon(38% 0,62% 0,62% 38%,100% 38%,100% 62%,62% 62%,62% 100%,38% 100%,38% 62%,0 62%,0 38%,38% 38%)}
+#plannedRoom>*{pointer-events:none}
+@container (width < 240px){#plannedLabel{display:none}}
+#liftRoom,#corridor{grid-row:2;position:relative;background-image:url(../assets/map-transit.webp);background-repeat:no-repeat}
+#liftRoom{background-size:590.22% 188.05%;background-position:left 50.45%}
+#corridor{background-size:120.4% 188.05%;background-position:right 50.45%}
+#liftLabel{position:absolute;bottom:7%;width:100%;text-align:center;font-size:2.2cqw;text-shadow:1px 1px #000}
+#corridor i{position:absolute;top:28%;height:3%;right:0;width:100%;overflow:hidden}
+#corridor i::after{content:'';display:block;width:10%;height:100%;background:linear-gradient(90deg,transparent,#88fff7 25%,white 45% 55%,#88fff7 75%,transparent)}
+#corridor.powered i::after{animation:linePower 2.1s steps(50) infinite alternate}
+@keyframes linePower{from{transform:translateX(950%)}to{transform:translateX(-50%)}}
+#corridor:not(.powered) i, .mapPaused #corridor i{display:none}
+#corridor::after{content:'';position:absolute;bottom:-1%;height:9%;left:43%;width:14%;background:#128b87;border-inline:0.55cqw solid #142132}
+#enterLab{grid-area:3/2;position:relative;min-height:0;min-width:0;
+ padding:0;border:none;border-radius:0;background:#112236;box-shadow:none;overflow:visible}
+#enterLab:hover,#enterLab:focus-visible{outline:2px solid #7cffdd;outline-offset:0}
+#enterLab:active{transform:none}
+#labPreview{position:absolute;inset:0;display:block;width:100%;height:100%}
+#labValues{position:absolute;top:50%;left:50%;translate:-50% -50%;width:max-content;
+ display:flex;align-items:center;justify-content:center;gap:.65em;padding:.15em .55em .15em .2em;
+ font-size:clamp(11px,1.4vw,20px);line-height:1.15;white-space:nowrap;background:#04101df2;border:1px solid #506887;
+ border-radius:5px;box-shadow:0 3px 7px #0009;pointer-events:none}
+#mapLevel canvas{display:block;height:1.55em;width:auto!important}
+@container (width < 420px){
+ #labValues{display:grid;grid-template-columns:auto auto;gap:0 .45em;padding:.12em .35em}
+ #mapLevel{grid-row:span 2}
+}
+@container (width < 225px){
+ #labValues{grid-template-columns:auto;justify-items:center;padding:1px 3px}
+ #mapLevel{grid-row:auto}
+ #mapLevel canvas{height:1.25em}
+}
+#mapCash{color:#ffd274}
+#mapRate{color:#7ffad6}
+#siteTitle,#mapTools{position:absolute;margin:0;background:#0b1b2cf2;border:1px solid #405d79;border-radius:5px}
+#siteTitle{left:10px;top:10px;padding:6px 9px;font-size:clamp(11px,1.15vw,15px);color:#ffdb82;text-transform:uppercase}
+#mapTools{bottom:10px;right:10px;display:flex;gap:4px;padding:4px}
+#mapTools button{min-width:36px;height:35px;padding:0 7px;font-size:21px;color:#98fcdc}
+#mapTools #zoomFit{font-size:13px;min-width:62px}
+#mapTools button:disabled{color:#8192a5}
+@media(prefers-reduced-motion:reduce){#corridor.powered i::after{animation:none}}
