@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {fresh,configure,person,tick,probe,cost,sell} from '../src/economy/model.mjs'
+import {fresh,configure,person,tick,probe,cost,sell,deposit,shiftOffer,shiftCount,rarities} from '../src/economy/model.mjs'
 import {response,play,prices} from '../sim/routes.mjs'
 
 function example(n,charge=10020,resonator=true,buffer=0){
@@ -81,7 +81,7 @@ test('relay cannot grant its own rank or train AI',()=>{
  const s=fresh()
  s.h[8]=10;s.h[2]=5;s.h[1]=1
  s.crew=[person(8,1),person(1,2)]
- s.mentor=[1];configure(s)
+ s.crew[1].id=1;s.mentees=[1];configure(s)
  assert.equal(s.stage[8],10)
  assert.equal(s.stage[2],3)
  assert.equal(s.q[1],1)
@@ -119,6 +119,7 @@ test('mentoring requires installed channels and an active controller reduces pul
  const s=fresh()
  s.crew=[person(8,10),person(5,3),person(7,5)]
  s.h[5]=5;s.h[8]=1
+ s.crew[1].id=1;s.mentees=[1]
  configure(s)
  assert.equal(s.q[5],4)
  const delay=s.pause
@@ -174,4 +175,104 @@ test('the fastest saved policy holds a one-hour load without player input',()=>{
 test('automatic release policy can keep working after more than one transfer',()=>{
  const r=play('redeploy',3,14)
  assert.ok(r.ok&&r.moves>=2)
+})
+
+test('overtime rolls each card separately and preserves the original common profiles',()=>{
+ const s={time:750,passSeed:1}
+ const draw=()=>[0,1,2].map(i=>shiftOffer(s,i))
+ assert.deepEqual(draw().map((o,i)=>[o.factor,shiftCount(0,i,o.rarity)]),[[2,40],[3,30],[1.5,60]])
+ s.passSeed=383
+ assert.deepEqual(draw().map((o,i)=>[o.rarity,o.factor,shiftCount(0,i,o.rarity)]),[[1,2,80],[2,4,60],[3,2,180]])
+ const counts=[0,0,0,0]
+ for(s.passSeed=0;s.passSeed<10000;s.passSeed++)for(const o of draw())counts[o.rarity]++
+ counts.forEach((n,i)=>assert.ok(Math.abs(n/300-rarities[i].chance)<1))
+})
+test('checks and pulses spend one action independently, with no idle drain',()=>{
+ const s=fresh()
+ s.h[5]=s.h[7]=5
+ s.crew=[5,7].map(job=>({...person(job,5),shiftJob:job,shift:0,rarity:0,remaining:2}))
+ configure(s)
+ s.control=10
+ tick(s)
+ assert.deepEqual(s.crew.map(w=>w.remaining),[2,2])
+ s.cells=100
+ tick(s,0,true)
+ assert.equal(s.ready-s.end,Math.floor(s.pause/2))
+ assert.deepEqual(s.crew.map(w=>w.remaining),[1,2])
+ while(s.time<=10)tick(s)
+ assert.equal(s.control,10+Math.floor(s.interval/2))
+ assert.deepEqual(s.crew.map(w=>w.remaining),[1,1])
+})
+
+function coordinatedRoom(rank){
+ const r=fresh()
+ r.h.fill(rank)
+ r.crew=Array.from({length:9},(_,i)=>person(i+1,rank))
+ configure(r)
+ return r
+}
+test('a legacy split preference cannot sell from the battery, manual split still works',()=>{
+ const r=coordinatedRoom(5)
+ r.split=true
+ r.e=r.max
+ for(let i=0;i<100;i++)tick(r)
+ assert.equal(r.cash,0)
+ assert.equal(r.e,r.max)
+ sell(r,true)
+ assert.equal(r.e,r.max/2)
+ assert.ok(r.cash>0)
+})
+test('coordinated auto-fire waits for charge, respects hold and vents on launch',()=>{
+ const r=coordinatedRoom(5)
+ r.cells=100
+ r.heat=70
+ tick(r)
+ assert.equal(r.fires,0)
+ r.holdFire=true
+ r.e=r.max
+ r.cap=true
+ tick(r)
+ assert.equal(r.fires,0)
+ r.holdFire=false
+ tick(r)
+ assert.equal(r.fires,1)
+ assert.ok(r.heat<60)
+})
+test('contracts begin on actual pulse surplus and require a qualified seller',()=>{
+ for(const level of [0,3,5]){
+  const r=coordinatedRoom(5)
+  r.h[3]=level
+  configure(r)
+  r.end=60
+  deposit(r,r.max+r.limit)
+  assert.equal(r.contract,0)
+  deposit(r,10)
+  assert.equal(r.contract,level===5?80:0)
+  if(!level)assert.equal(r.cash,0)
+ }
+})
+test('an imminent pulse can defer automatic export until the first surplus of that pulse',()=>{
+ const r=coordinatedRoom(7)
+ r.ready=20
+ r.cells=100
+ r.e=r.max
+ r.buf=r.limit
+ deposit(r,1)
+ assert.equal(r.contract,0)
+ for(let i=0;i<=20;i++)tick(r)
+ deposit(r,1)
+ assert.equal(r.contract,r.time+80)
+})
+test('buffer routing conserves charge and respects the selected storage priority',()=>{
+ for(const protect of [true,false]){
+  const r=coordinatedRoom(7)
+  r.protect=protect
+  r.e=r.on-30
+  r.buf=50
+  r.cells=100
+  tick(r)
+  assert.equal(r.buf,protect?20:50)
+  assert.equal(r.e+r.buf,r.on+20)
+  assert.equal(r.fires,protect?1:0)
+ }
 })

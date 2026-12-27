@@ -76,6 +76,26 @@ test('Two streaming players overlap all three transitions and resume on visibili
  sound.toggleMusic()
  assert.equal(player.paused,false)
  assert.equal(urls.length,4)
+ const position=player.currentTime
+ sound.setRoom('map')
+ const map=players.at(-1)
+ assert.equal(urls.at(-1),'assets/music/grid-dispatch.mp3')
+ assert.equal(player.paused,true)
+ assert.equal(map.paused,false)
+ map.currentTime=30
+ sound.setRoom('artifact')
+ assert.equal(player.currentTime,position)
+ assert.equal(player.paused,false)
+ assert.equal(map.paused,true)
+ sound.setRoom('map')
+ assert.equal(map.currentTime,30)
+ assert.equal(urls.length,5)
+ map.currentTime=179
+ map.ontimeupdate()
+ assert.equal(urls.at(-1),urls[4])
+ assert.equal(players.at(-1).paused,false)
+ sound.toggleMusic()
+ assert.ok(players.every(p=>p.paused))
 })
 
 test('every shipped MP3 has a separate FLAC master',async()=>{

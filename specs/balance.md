@@ -6,36 +6,46 @@ The current balance pass used 12 decision policies, 16 seeds and nine manual inp
 
 | Manual clicks/s | Fastest | Median | 90th percentile |
 |---:|---:|---:|---:|
-| 0 | 1754.3 | 2416.1 | 2618.5 |
-| 1 | 1075.6 | 1477.6 | 1875.1 |
-| 2 | 990 | 1345.1 | 1665.1 |
-| 3 | 935.1 | 1229.3 | 1508.3 |
-| 4 | 878.1 | 1146.6 | 1385.1 |
-| 9 | 751.4 | 982.4 | 1154.9 |
-| 25 | 742.7 | 974.3 | 1147.3 |
-| 30 | 739 | 972 | 1148.2 |
-| 50 | 742.1 | 976.1 | 1150.3 |
+| 0 | 1796.8 | 2521.8 | 2707.4 |
+| 1 | 1084.8 | 1502.6 | 1875.1 |
+| 2 | 1014.1 | 1370.1 | 1702.6 |
+| 3 | 948.2 | 1247.3 | 1533.8 |
+| 4 | 894.6 | 1154.1 | 1416.6 |
+| 9 | 759.9 | 992.7 | 1183.4 |
+| 25 | 752.3 | 981.1 | 1167.7 |
+| 30 | 753 | 982 | 1169.2 |
+| 50 | 754.7 | 982.7 | 1167.7 |
 
-The saved stress route replayed in **677 seconds (11:17)** with at least 5,043 E remaining during the test. These are simulation results. They neither guarantee a lower bound nor measure real player attention. Recheck the fastest route, median completion, longest gap between useful decisions, hire count, cash at handover and dependence on particular installations after economic changes.
+All runs include payroll every minute from the first hire. The saved stress route replayed in **683.1 seconds (11:23.1)** with at least 5,055 E remaining during the test. These are simulation results. They neither guarantee a lower bound nor measure real player attention. Recheck the fastest route, median completion, longest gap between useful decisions, hire count, cash at handover and dependence on particular installations after economic changes.
+
+## Controller and Auto-seller
+
+One-hour runs starting empty, no manual input or pickups, same level for hardware and operators, Monolith fully staffed. Battery, Amplifier, Cooler, Capacitor and Resonator are active in each case. No Relay or Stabilizer. Values are whole coins per second rounded down. The simulation includes automatic coordination but does not optimize every floor shortcut.
+
+| Level | Controller only | Auto-seller only | Both |
+|---:|---:|---:|---:|
+| 5 | 0 | 425 | 450 |
+| 7 | 0 | 1519 | 1611 |
+| 10 | 0 | 7036 | 7712 |
 
 ## Decision policies
 
-At three clicks per second, 188 of 192 shifts transferred at least one operator. The lower median wallet at handover was 5,501 coins. The simulation buys individual training steps and has no UI navigation cost. Optional course buttons are a usability change. The zero-click profile still buys upgrades and sells charge before surplus automation.
+At three clicks per second, 188 of 192 shifts transferred at least one operator. The lower median wallet at handover was 5,264 coins. The simulation buys individual training steps and has no UI navigation cost. Optional course buttons are a usability change. The zero-click profile still buys upgrades and sells charge before surplus automation.
 
 | Policy | Median seconds at 3 clicks/s, seeds 1–16 |
 |---|---:|
-| Direct | 1658.3 |
-| Pulse | 1241.3 |
-| Automation | 1401.8 |
-| Staff | 1290.8 |
-| Relay | 1187.3 |
-| Controller | 1290.8 |
-| Buffer | 1215.8 |
-| Rush | 1067.9 |
-| Mixed | 1331.3 |
-| Lean | 1074.5 |
-| Focus | 1058 |
-| Redeploy | 992.3 |
+| Direct | 1680.8 |
+| Pulse | 1251.8 |
+| Automation | 1472.3 |
+| Staff | 1310.3 |
+| Relay | 1203.8 |
+| Controller | 1313.3 |
+| Buffer | 1223.3 |
+| Rush | 1078.4 |
+| Mixed | 1361.3 |
+| Lean | 1088.7 |
+| Focus | 1069.8 |
+| Redeploy | 1010.3 |
 
 Reproduce with `node sim.mjs --seeds 16 --guard`, `node sim.mjs --clicks 9,25,30,50 --hunt 12 --rounds 96 --guard` and `node sim.mjs --replay --guard`.
 

@@ -1,4 +1,4 @@
-import {fresh} from './economy/model.mjs'
+import {fresh,paydayMs} from './economy/model.mjs'
 
 const format='USMCoD/1'
 export function backup(state,guide){
@@ -42,14 +42,21 @@ export function readBackup(text){
   if(typeof model[key]==='boolean')model[key]=!!r[key]
  }
  for(const key of ['assignedAt','window','taps','lastPass','lastPipe','passSeed','passDelay'])if(key in r)model[key]=amount(r[key])
+ requireValid(model.payrollMs<paydayMs)
+ if(r.tapReady)model.tapReady=Array.from({length:9},(_,i)=>amount(r.tapReady[i]??0))
  model.elapsed=amount(Math.max(0,r.elapsed??0))
  requireValid(model.elapsed==null||model.elapsed<1)
- requireValid(Array.isArray(r.mentor)&&r.mentor.length<=2)
- model.mentor=r.mentor.map(i=>integer(i,1,9))
+ const selected=r.mentees??r.mentor
+ requireValid(Array.isArray(selected)&&selected.length<=2&&new Set(selected).size===selected.length)
+ if(r.mentees)model.mentees=selected.map(id=>integer(id,0,crew.length-1))
+ else{
+  delete model.mentees
+  model.mentor=selected.map(i=>integer(i,1,9))
+ }
  model.holdFire=!!r.holdFire
  model.bufferFirst=!!r.bufferFirst
  model.crew=r.crew.map(w=>({id:integer(w.id,0,crew.length-1),phase:amount(w.phase),
-  fifth:amount(w.fifth),shift:integer(w.shift??0,0,2),overtimeUntil:amount(w.overtimeUntil??0)}))
+  fifth:amount(w.fifth),rarity:integer(w.rarity??0,0,3),shift:integer(w.shift??0,0,2),shiftJob:integer(w.shiftJob??0,0,9),remaining:integer(w.remaining??0,0,180)}))
  const state={started:s.started,artifactLevel,levels,crew,model,money:amount(s.money),energy:amount(s.energy),
   hits:amount(s.hits),paused:levels.map((_,i)=>!!s.paused?.[i]),handedOver:!!s.handedOver,overview:!!(s.handedOver&&s.overview)}
  requireValid(Array.isArray(guide)&&guide.every(x=>typeof x==='string'))

@@ -33,3 +33,95 @@ export function badge(n){
  cache.set(n,c)
  return c
 }
+
+// Autonomous operation replaces the empty socket while the post is unstaffed.
+const chips=new Map()
+export function aiChip(rank){
+ if(chips.has(rank))return chips.get(rank)
+ const c=document.createElement('canvas'),g=c.getContext('2d')
+ const w=30+12*(String(rank).length-1)
+ c.width=w*3;c.height=90
+ g.scale(3,3)
+ g.fillStyle='#04101c'
+ g.fillRect(0,0,w,30)
+ g.fillStyle='#81dfff'
+ for(const d of [6,13,20]){
+  g.fillRect(1,d+1,w-2,3)
+  g.fillRect((w-30)/2+d+1,1,3,28)
+ }
+ g.fillRect(3,3,w-6,24)
+ g.fillStyle='#092b48'
+ g.fillRect(5,5,w-10,20)
+ g.fillStyle='#d7fbff'
+ g.textAlign='center'
+ g.font='bold 18px Plex,monospace'
+ g.fillText(String(rank),w/2,21)
+ chips.set(rank,c)
+ return c
+}
+
+// Screen centers in the 192px-wide resonator frames, measured from the top.
+// The glass slopes slightly upwards to the right. Keep the original animated trace.
+const screens=[
+ [99,82,72,'#58ffa7'],[99,83,73,'#78ff88'],[97,80,74,'#cdff52'],
+ [100,82,76,'#55fff3'],[101,82,74,'#58fff5'],[100,84,76,'#ffac4d'],
+ [99,84,73,'#ed87ff'],[103,82,78,'#61cdff'],[101,81,78,'#75ff7a'],
+ [104,81,78,'#ff83da']
+]
+// Draw live readouts directly in sprite coordinates. No charge-specific images.
+export function instrument(g,frame,level,value,limit,small){
+ const heat=limit===undefined
+ const [x,y,w,ink]=heat
+  ?[96,[115,126,111,116,122,126,113,115,127,122][level-1],56,value>=80?'#ff7054':value>=40?'#ffca51':'#79ffcc']
+  :screens[level-1]
+ const ratio=Math.min(1,value/(limit??100))
+ g.save()
+ g.translate(x,heat&&small?y-9:y)
+ if(heat&&small)g.scale(1.08,1.14)
+ if(!heat)g.transform(1,-.045,0,1,0,0)
+ g.beginPath()
+ g.roundRect(-w/2,heat?-18:-25,w,heat?36:50,heat?4:7)
+ g.clip()
+ g.fillStyle=heat?'#68808b':'#02090f'
+ g.fillRect(-w/2,-25,w,50)
+ if(heat){
+  g.fillStyle='#050f19'
+  g.fillRect(2-w/2,-16,w-4,32)
+ }else if(!small){
+  g.drawImage(frame,x-w/2,y-24,w,48,-w/2,-25,w,17)
+ }
+ g.fillStyle=heat?ink:'#e6ffff'
+ g.textAlign='center'
+ g.font=small&&!heat?'bold 36px Plex,monospace':'bold 24px Plex,monospace'
+ const digits=String(Math.floor(value))
+ g.fillText(digits+(heat?'%':small?'':'/'+limit),0,heat?5:small?10:13,w-(heat?7:2))
+ const barY=heat?9:small?13:17,barH=small&&!heat?8:5
+ g.fillStyle='#263c46'
+ g.fillRect(4-w/2,barY,w-8,barH)
+ g.fillStyle=ink
+ g.fillRect(4-w/2,barY,Math.round((w-8)*ratio),barH)
+ g.restore()
+}
+
+// Live ten-segment strip below the Stabilizer orb, above the rank display.
+export function bufferGauge(g,x,y,size,charge,capacity,badgeScale=1){
+ const fill=capacity>0?Math.max(0,Math.min(1,charge/capacity)):0
+ const lit=fill===1?10:Math.floor(fill*10)
+ g.save()
+ // Rank and AI plates grow relative to the sprite on small viewports.
+ const offset=badgeScale-1
+ g.translate(x,Math.round(y+size*(.1-.31*offset)))
+ g.scale(size/192*(1+.46*offset),size/192*(1+.9*offset))
+ g.fillStyle='#08141f'
+ g.strokeStyle='#7694ab'
+ g.lineWidth=2
+ g.beginPath()
+ g.roundRect(-54,-11,108,22,4)
+ g.fill()
+ g.stroke()
+ for(let k=0;k<10;k++){
+  g.fillStyle=k<lit?'#74ffe3':'#263c50'
+  g.fillRect(k*10-49,-6,8,12)
+ }
+ g.restore()
+}

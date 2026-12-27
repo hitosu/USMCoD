@@ -1,13 +1,15 @@
-import {fresh,restore,act,stage,canSell} from './lab.js'
-import {action,advanceRoom,metrics,rebuild,sync,testRoom} from './economy/play.mjs'
-import {amount} from './rewards.js'
-import {claimPass,redeemPass} from './economy/model.mjs'
+import {fresh,restore,act,stage,canSell} from './lab.js?v=59'
+import {action,advanceRoom,metrics,rebuild,sync,testRoom} from './economy/play.mjs?v=20'
+import {amount,skipReward} from './rewards.js?v=24'
+import {claimPass,skipPass,redeemPass,paydayMs,payroll,payStaff} from './economy/model.mjs?v=20'
 import {productionLog} from './production-log.js'
 
+let endpoint
 let s,log,last,next,timer,hidden,arrivals=[],cues={}
 const sampleSeconds=3600
 function profile(){
  const sample=structuredClone(s)
+ for(const w of sample.model.crew)w.remaining=0
  rebuild(sample)
  // Let storage, cooling and contracts settle before projecting recurring sales.
  advanceRoom(sample,600)
@@ -28,7 +30,25 @@ function measure(fn,manual=false,gift=false){
  }
  return result
 }
+// Split real play at payday boundaries. Forecasts never touch the payroll clock.
 function advance(now){
+ const r=s.model
+ if(!r.crew.length)return advanceProduction(now)
+ while(last<now){
+  const end=Math.min(now,last+paydayMs-r.payrollMs)
+  r.payrollMs+=end-last
+  advanceProduction(end)
+  if(r.payrollMs>=paydayMs-1e-6){
+   r.payrollMs=0
+   const {due,paid}=payStaff(r)
+   s.money=r.cash
+   if(!cues.payroll)cues.payroll={due:0,paid:0,overview:!!s.overview}
+   cues.payroll.due+=due
+   cues.payroll.paid+=paid
+  }
+ }
+}
+function advanceProduction(now){
  if(s.overview){
   const gain=(now-last)*s.profile.income/1000
   s.money+=gain;s.model.cash=s.money;last=now;next=now+1000
@@ -45,8 +65,8 @@ function advance(now){
 }
 function publish(event,result){
  const m=metrics(s)
- postMessage({state:s,m,event,result,cues:hidden||s.overview?{}:cues,
-  summary:s.overview?{seconds:sampleSeconds,...s.profile}:undefined})
+ endpoint.postMessage({state:s,m,event,result,payday:cues.payroll,cues:hidden||s.overview?{}:cues,
+  summary:s.overview?{seconds:sampleSeconds,...s.profile,automaticExpense:payroll(s.model)/60}:undefined})
  cues={}
 }
 function schedule(){
@@ -59,7 +79,7 @@ function schedule(){
 }
 function dispatch(data){
  const {type}=data
- if(s.model.pendingPass&&!['overtime','arrive','reserve'].includes(type))return false
+ if(s.model.pendingPass&&!['overtime','skipPass','arrive','reserve'].includes(type))return false
  if(type==='view'&&s.handedOver){
   s.overview=!!data.overview
   if(s.overview)s.profile=profile()
@@ -67,6 +87,14 @@ function dispatch(data){
  }
  if(s.overview)return false
  if(type==='claimPass')return s.started&&claimPass(s.model)
+ if(type==='skipPass'){
+  if(!skipPass(s.model))return false
+  const reward=skipReward(metrics(s).nominal)
+  s.model.cash+=reward
+  sync(s)
+  log.coin(reward)
+  return reward
+ }
  if(type==='overtime'){
   const r=s.model
   return !!r.pendingPass&&redeemPass(r,r.crew.find(w=>w.id===data.id),data.i)
@@ -76,12 +104,12 @@ function dispatch(data){
   s.handedOver=s.overview=true;s.profile=profile()
   return true
  }
- if(['hit','bolt','coin','sell','split','ability'].includes(type)){
+ if(['hit','bolt','coin','sell','split','ability','tapMachine'].includes(type)){
   if(!s.started&&type!==({fill:'hit',sell:'sell'})[stage(s)])return false
   if(type==='sell'&&!canSell(s))return false
   const before=s.energy
   const call=()=>action(s,data,amount)
-  const result=type==='hit'||type==='bolt'?measure(call,true,type==='bolt'):call()
+  const result=type==='hit'||type==='bolt'||type==='tapMachine'?measure(call,true,type!=='hit'):call()
   sync(s)
   if(type==='coin')log.coin(result)
   if(type==='sell'||type==='split')log.sale(result,before-s.energy)
@@ -100,22 +128,28 @@ function dispatch(data){
  }
  return result
 }
-onmessage=({data})=>{
+function receive({data}){
  if(data.type==='init'){
+  const debug=step=>console.debug('[USMCoD]',Math.round(performance.now()-start)+'ms since init','simulation',step)
+  const start=performance.now()
+  debug('initializing')
   s=data.save?restore(data.save):fresh()
   rebuild(s)
+  if(!(s.model.payrollMs>=0&&s.model.payrollMs<paydayMs))s.model.payrollMs=0
   s.model.passSeed??=Math.floor(Math.random()*4294967296)
+  debug('state rebuilt')
   if(s.overview)s.profile=profile()
   log=productionLog(s.energy)
   last=performance.now();next=last+1000
   hidden=data.hidden;schedule();publish(data,true)
+  debug('snapshot sent')
  }else if(data.type==='visibility'){
   const now=performance.now()
   advance(now)
   arrivals=(data.arrivals??[]).map(a=>({...a,at:now+a.delay})).sort((a,b)=>a.at-b.at)
   hidden=data.hidden;schedule();publish({type:hidden?'checkpoint':'resume'},true)
  }else if(data.type==='performance'){
-  postMessage({performance:log.snapshot()})
+  endpoint.postMessage({performance:log.snapshot()})
  }else{
   advance(performance.now())
   const overview=s.overview
@@ -124,3 +158,13 @@ onmessage=({data})=>{
   publish(data,result)
  }
 }
+
+
+// MessageChannel keeps the same asynchronous, structured-clone boundary if a
+// browser cannot start a module worker. Only one endpoint runs per realm.
+export function attachSimulation(port){
+ endpoint=port
+ port.onmessage=receive
+ return ()=>{clearInterval(timer);port.onmessage=null}
+}
+if(typeof document==='undefined')attachSimulation(globalThis)

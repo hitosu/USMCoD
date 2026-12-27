@@ -33,6 +33,8 @@ export function amount(m,share=1){
  return 2*Math.max(1,Math.round(value*share))
 }
 
+export const skipReward=nominal=>amount(nominal)/2
+
 export function spot(boxes,people,random=Math.random){
  const candidates=[]
  for(let y=165;y<=675;y+=55)for(let x=115;x<=1085;x+=55){

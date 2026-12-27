@@ -1,7 +1,7 @@
 import {coins} from './coins.js?v=23'
 import {briefingDue,target} from './grid.js?v=23'
 import {t} from './i18n.js'
-import {RELAY,stage,unlocked} from './lab.js'
+import {RELAY,modules,stage,unlocked} from './lab.js'
 import {machineAI} from './economy/model.mjs'
 
 export function guide(key,frames,poses){
@@ -21,13 +21,13 @@ export function guide(key,frames,poses){
   if(topic)mark(topic)
  }
  close.onclick=hide
- function say(id){
+ function say(id,params={}){
   if(topic===id)return
   if(topic)hide()
   topic=id
   if(!id||seen.has(id))return
   box.hidden=false
-  coins(copy,t('guide_'+id,{goal:target}))
+  coins(copy,t('guide_'+id,{goal:target,...params}))
   since=performance.now()
  }
  function update(s,m,event,result){
@@ -38,7 +38,11 @@ export function guide(key,frames,poses){
   }
   if(s.model&&result&&event.type==='upgrade'&&!seen.has('ai')){
    const level=s.levels[event.i]
-   if(machineAI(level)&&!machineAI(level-1)){say('ai');return}
+   const ai=machineAI(level)
+   if(ai&&!machineAI(level-1)){
+    say('ai',{machine:t(modules[event.i][0]),rank:ai})
+    return
+   }
   }
   if(topic==='ai'&&!box.hidden&&performance.now()-since<6500)return
   if(briefingDue(m,s.energy)&&!seen.has('load')){

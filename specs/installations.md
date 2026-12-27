@@ -74,7 +74,7 @@ Felix Gross found a buyer on the other side of a socket. Engineers eventually fo
 Only fresh surplus reaching the outlet is sold. The machine never empties the Battery by itself. Each stage halves the preceding fee. Net coins per E = (1 − 2^−S) × (1 + b) × (1 + 0.05 × min(10, Battery stage)), before contracts and block payments. This formula can exceed one coin per E. Stored fractions are retained.
 
 - **Q3.** One additional coin per accumulated 100 E sold automatically. Keep the remainder.
-- **Q5.** Click to stamp an eight-second contract paying 10% more on surplus. Starts must be at least 30 seconds apart.
+- **Q5.** The manual contract paying 10% more on surplus lasts eight seconds instead of three. Starts must be at least 30 seconds apart.
 - **Q7.** New surplus starts a contract automatically when ready.
 - **Q10.** Two additional coins per 100 E on top of the hardware block payment. At Q3 and above the block payment is 1 through S6 and then 2, 4, 7 and 12 at S7–10.
 
@@ -117,11 +117,11 @@ At 50% charge activate the table addition × (1 + b) E per click. Above S10 add 
 
 Kramer automated his attendance. The console now files overtime claims.
 
-Each working Controller stage cuts Resonator recovery by 0.3 seconds, up to 3 seconds. The Controller checks conditions at its stage interval × (1 − b), rounded up to tenths. After S10 multiply the interval by 0.95 per stage, minimum 0.1 s. It can fire a ready Resonator when the Capacitor is active, absent or the wait has reached ten seconds after readiness. It respects hold fire. A Q5 seller can also receive a contract during a pulse at 95% charge.
+Each working Controller stage cuts Resonator recovery by 0.3 seconds, up to 3 seconds. The Controller checks conditions at its stage interval × (1 − b), rounded up to tenths. After S10 multiply the interval by 0.95 per stage, minimum 0.1 s. Checks can fire a charged Resonator even before it gains independent auto-fire. With a working but inactive Capacitor, automatic fire waits up to two seconds after recovery. Explicit fire and live demand skip the wait. Hold fire always suppresses automatic launches. The Controller never sells stored energy. Manual split sales remain a Battery action.
 
 - **Q3.** Vent before a coordinated pulse when heat is at least 60 and valve conditions permit.
-- **Q5.** Optional split sales at full charge outside a pulse, if the Battery supports them and there is no live demand.
-- **Q7.** Can request a bridge during a load deficit below the Capacitor activation threshold.
+- **Q5.** A Q5 or better Auto-seller starts a ready contract on the first actual surplus during a pulse. A Q7 seller can defer its own automatic contract for up to three seconds if a charged pulse is about to finish recovery. Manual contracts retain priority.
+- **Q7.** In cutoff protection mode, checks transfer just enough energy from the Stabilizer to reach Capacitor activation before an automatic pulse or below cutoff. An insufficient reserve is left untouched. Battery-first and buffer-first policies retain priority. Can request a bridge during a load deficit below the Capacitor activation threshold.
 - **Q10.** The hardware reaches its half-second base cycle. No separate Q10 command.
 
 ### Pryce Rank Relay
@@ -131,9 +131,9 @@ Leon Pryce wired a microphone into HR. One announcement promoted the entire shif
 An active Relay broadcasts 1 + floor(S / 10) ranks. The signal becomes +2 at S10 and +3 at S20. It excludes AI, Reserve and its own operator. Its upgrade price is multiplied by (1 − min(9, S − 1) / 100) for active S, then by (1 − b), rounded up. An inactive Relay has no reduction.
 
 - **Q3.** Reduce training by 10% for assigned people at other posts starting a step at personal rank 1 or 2.
-- **Q5.** Mentor one staffed support device. When hardware supports the target and P is exactly one below 3, 5, 7 or 10, grant that next skill. Mentoring does not increase working stage, personal rank or local bonus.
+- **Q5.** Choose one operator at another station, including the Monolith, for +1 effective rank on top of the room signal.
 - **Q7.** Extend the discount through steps starting at personal rank 6.
-- **Q10.** Mentor two distinct posts. Default priorities are Resonator and Capacitor.
+- **Q10.** Mentor two different operators. Both may work at the Monolith.
 
 ### Okafor Stabilizer
 

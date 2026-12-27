@@ -1,4 +1,4 @@
-import {fresh,configure,access,deposit,sell,probe,tick,cost,nextHire,ventClick,shiftSpeed} from './model.mjs'
+import {fresh,configure,access,deposit,sell,probe,tick,cost,nextHire,ventClick,eligibleShift,shiftCount,shiftInterval,shiftSpeed,activeShift,shiftOffer,mentorTargets,mentoredIds} from './model.mjs'
 import {prices,response} from './prices.mjs'
 
 // Translate saved floor positions to economy indices.
@@ -9,6 +9,17 @@ export const available=(s,i)=>s.started&&(s.model.peak>=requirement(i)||i===3&&s
 export const hireCost=s=>nextHire(prices,s.crew.length)
 export const buildCost=(i,n)=>prices.hardware[station[i]][Math.min(n,9)]*5**Math.max(0,n-9)
 export const nextCost=(s,i)=>i===7?cost({...s.model,h:{...s.model.h,8:s.levels[i]}},prices,'build',8):buildCost(i,s.levels[i])
+export function overtimeInfo(s,id,slot){
+ const r=s.model,w=r.crew.find(worker=>worker.id===id)
+ if(!w||(slot===undefined?!w.remaining:!eligibleShift(r,w)))return null
+ const offer=slot===undefined?activeShift(w):shiftOffer(r,slot)
+ const job=slot===undefined?w.shiftJob:w.job
+ const remaining=slot===undefined?w.remaining:shiftCount(job,slot,offer.rarity)
+ const ticks=job===5?r.pause:r.interval
+ const before=job===0?w.speed/1e6:ticks/10
+ const after=job===0?before*offer.factor:shiftInterval(ticks,offer.factor)/10
+ return {...offer,job,remaining,before,after}
+}
 export function training(n,s,w){
  const q=s?.model?.q[8]||0
  const discount=w&&w.job>=0&&w.job!==7&&n<=(q>=7?6:q>=3?2:0)
@@ -28,12 +39,22 @@ export function rebuild(s){
  const r=s.model??=fresh()
  r.cash=s.money;r.e=s.energy
  const old=new Map(r.crew.map(w=>[w.id,w]))
- r.crew=s.crew.map(w=>({id:w.id,rank:w.level,job:w.job<0||w.held||w.running||s.paused?.[w.job]?-1:station[w.job],
-  phase:old.get(w.id)?.phase??0,fifth:old.get(w.id)?.fifth??0,shift:old.get(w.id)?.shift??0,overtimeUntil:old.get(w.id)?.overtimeUntil??0})).sort((a,b)=>a.id-b.id)
+ r.crew=s.crew.map(w=>{
+  const prev=old.get(w.id),post=w.job<0||w.held||w.running?-1:station[w.job]
+  const remaining=post>=0&&prev?.shiftJob===post?prev.remaining:0
+  return {id:w.id,rank:w.level,job:s.paused?.[w.job]?-1:post,phase:prev?.phase??0,fifth:prev?.fifth??0,
+   rarity:prev?.rarity??0,shift:prev?.shift??0,shiftJob:prev?.shiftJob,remaining:remaining??0}
+ }).sort((a,b)=>a.id-b.id)
+ // Convert legacy post selections once, before any operator changes jobs.
+ if(!r.mentees){
+  r.mentees=(r.mentor??[]).map(job=>r.crew.find(w=>w.job===job)?.id).filter(id=>id!=null)
+  delete r.mentor
+ }
  r.h[0]=s.artifactLevel??1
  machines.forEach((j,i)=>r.h[j]=s.paused?.[i]?0:s.levels[i])
  const peak=r.peak
  configure(r)
+ if(r.pendingPass&&!r.pendingPass.ids.every(id=>r.crew.some(w=>w.id===id&&eligibleShift(r,w))))delete r.pendingPass
  if(s.crew.some(w=>w.held))r.peak=peak
  sync(s)
 }
@@ -43,10 +64,10 @@ export function metrics(s){
  const pulse=r.time<r.end?r.pulse:1
  const unit=1+power,cap=r.cap?r.extra:0
  const levels=machines.map(j=>r.stage[j])
- const speeds=Object.fromEntries(r.team.map(w=>[w.id,shiftSpeed(w,r.time)/1e6*(w.double?1.2:1)]))
+ const speeds=Object.fromEntries(r.team.map(w=>[w.id,shiftSpeed(w)/1e6*(w.double?1.2:1)]))
  const rate=Object.values(speeds).reduce((a,b)=>a+b,0)
  return {levels,speeds,nominal:{rate:r.rate,unit:1+r.amp,res:0,cap:r.extra},power:levels,bonus:machines.map(j=>100*r.b[j]),rate,unit,cap,res:0,
-  actual:rate*(unit+cap)*pulse,pulse,aura:r.signal,artifactBonus:5*Math.max(0,r.h[0]-10),
+  actual:rate*(unit+cap)*pulse,pulse,aura:r.signal,mentees:mentoredIds(r),artifactBonus:5*Math.max(0,r.h[0]-10),
   armRate:0,attendant:rate,max:r.max,auto:r.stage[3],fee:r.stage[3]?100*2**(-r.stage[3]):0}
 }
 export function preview(s){
@@ -54,8 +75,81 @@ export function preview(s){
  rebuild(copy)
  return metrics(copy)
 }
+// Floor shortcuts never change automatic modes. Times are in simulation ticks.
+const tapDelays=[30,30,0,100,30,300,30,100,0]
+export function tapCooldown(r,i){
+ if(!r.stage[station[i]])return null
+ let until=r.tapReady?.[i]??0,total=tapDelays[i]
+ if(i===5)until=r.stamp
+ if(i===4){
+  // A recovering Resonator can still accept charges until its cells are full.
+  if(r.fireNow)total=1
+  if(r.cells>=(r.q[5]>=7?200:100)&&r.ready>until){
+   until=r.ready
+   total=until-(r.pulseStarted??Math.max(0,r.end-60))
+  }
+ }
+ const left=until-r.time
+ return left>0?{left,total:Math.max(left,total)}:null
+}
+export function tapMachine(r,i){
+ const t=r.time,level=r.stage[station[i]]
+ if(!level||!Number.isInteger(i)||i<0||i>=machines.length)return false
+ if(tapCooldown(r,i))return {key:'tapWait'}
+ function done(key,n,delay=tapDelays[i]){
+  if(delay)(r.tapReady??={})[i]=t+delay
+  return {key,n,ok:true}
+ }
+ switch(i){
+  case 0:
+   r.control=t
+   return done('tapCheck',0)
+  case 1:
+  case 6:{
+   const gain=i===1?level:Math.floor(r.extra)
+   if(r.e>=r.max&&!r.net&&r.buf>=r.limit)return {key:'tapFull'}
+   deposit(r,gain)
+   r.made+=gain
+   if(r.q[6]&&r.e>=r.on)r.cap=true
+   return done('tapEnergy',gain)
+  }
+  case 2:{
+   const heat=r.heat
+   return ventClick(r)?done('tapHeat',Math.ceil(heat-r.heat)):{key:'tapCool'}
+  }
+  case 3:
+   r.immune=t+20
+   return done('tapFreeze',2)
+  case 4:{
+   if(t>=r.ready&&r.cells>=100){
+    r.fireNow=true
+    return done('fire',0,1)
+   }
+   const gain=Math.min(5,(r.q[5]>=7?200:100)-r.cells)
+   r.cells+=gain
+   return done('tapCells',Math.floor(gain))
+  }
+  case 5:{
+   const seconds=r.q[3]>=5?8:3
+   r.stamp=t+tapDelays[i]
+   r.contract=t+seconds*10
+   return done('tapContract',seconds,0)
+  }
+  case 7:
+   if(!r.team.length)return {key:'tapNoTeam'}
+   for(const w of r.team)w.phase+=2500000
+   return done('tapTeam',0)
+  case 8:{
+   const draw=Math.min(r.e,r.limit-r.buf)
+   if(draw<=0)return {key:r.e?'tapBufferFull':'tapEmpty'}
+   r.e-=draw;r.buf+=draw
+   return done('tapStored',Math.floor(draw))
+  }
+ }
+}
 export function action(s,{type,i,id,share},amount){
  const r=s.model,t=r.time
+ if(type==='tapMachine')return tapMachine(r,i)
  if(type==='hit'){
   if(r.e>=r.max&&!r.net&&r.buf>=r.limit)return false
   const window=Math.floor((t-(r.assignedAt??0))/10)
@@ -88,9 +182,12 @@ export function action(s,{type,i,id,share},amount){
  else if(i===4&&id==='bridge'&&q>=7)r.bridge=!r.bridge
  else if(i===4&&t>=r.ready&&r.cells>=100)r.fireNow=true
  else if(i===5&&q>=5&&t>=r.stamp)r.stampNow=true
- else if(i===0&&q>=5)r.split=!r.split
  else if(i===3&&q>=10)r.pipe=!r.pipe
- else if(i===7&&r.stage[8]>=5&&machines.includes(id)&&id!==8)r.mentor=[id,...r.mentor.filter(j=>j!==id)].slice(0,2)
+ else if(i===7&&r.stage[8]>=5){
+  const ids=mentorTargets(r,id)
+  if(!ids||(!r.mentees.includes(id)&&!r.crew.some(w=>w.id===id&&w.job>=0&&w.job!==8)))return false
+  r.mentees=ids
+ }
  else if(i===8){
   if(id==='priority'&&q>=3){
    if(r.protect){r.protect=false;r.bufferFirst=true}

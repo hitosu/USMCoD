@@ -1,27 +1,52 @@
+import {displayName} from './personnel-names.js'
 import {t,number,compact,numberFormatter} from './i18n.js'
-import {line,renderTip} from './tooltip.js'
-import {modules,ARTIFACT} from './lab.js'
-import {station,requirement,available,testRoom,salesQuote} from './economy/play.mjs'
-import {machineAI,capacity,heatPerLevel,heatPerClick,pulse,checks,buffers,val,valvePower,blockBonus,recoveryBonus,capacitorYield} from './economy/model.mjs'
+import {line,change,renderTip} from './tooltip.js'
+import {modules,ARTIFACT,price} from './lab.js'
+import {metrics,station,requirement,available,testRoom,salesQuote} from './economy/play.mjs'
+import {mentorSlots,mentorTargets,mentoredIds,configure,skillRanks,machineAI,capacity,heatPerLevel,heatPerClick,pulse,checks,buffers,val,valvePower,blockBonus,recoveryBonus,capacitorYield} from './economy/model.mjs'
 
 const fmt=numberFormatter({maximumFractionDigits:2,roundingMode:'floor'})
-export function effect(i,n){
+export function effect(i,n,interval){
  if(!n)return '—'
  switch(i){
-  case 0:return t('intervalLabel')+' '+Math.max(1,Math.ceil(checks[Math.min(10,n)]*.95**Math.max(0,n-10)))/10+' '+t('secondsUnit')+' · '+t('recoveryCut',{n:fmt(recoveryBonus(n))})
+  case 0:return t('intervalLabel')+' '+(interval??Math.max(1,Math.ceil(checks[Math.min(10,n)]*.95**Math.max(0,n-10))))/10+' '+t('secondsUnit')+' · '+t('recoveryCut',{n:fmt(recoveryBonus(n))})
   case 1:return '+'+compact(capacity[Math.min(10,n)]*1.2**Math.max(0,n-10))+' E · +'+5*Math.min(n,10)+'%'
   case 2:return '+'+n+' '+t('powerPer')
   case 3:return '−'+n*heatPerLevel+' '+t('coolPer')
   case 4:return '×'+fmt(val(pulse,n,.1))
   case 5:return t('feeLabel')+' '+number(100*2**-n)+'%'+(n>=3?' · '+t('blockPay',{n:blockBonus(n)}):'')
   case 6:return '+'+capacitorYield(n)+' '+t('powerPer')
-  case 7:return '+'+(1+Math.floor(n/10))
+  case 7:return t('relayEffect',{n:1+Math.floor(n/10)})
   case 8:return '+'+compact(val(buffers,n,1500))+' E'
  }
 }
 export function clearance(s){
- const i=modules.map((_,i)=>i).filter(i=>!available(s,i)).sort((a,b)=>requirement(a)-requirement(b))[0]
- return i===undefined?'':t('nextAccess')+' · '+t(modules[i][0])+'<br>'+t('basePower')+' '+fmt(s.model.base)+' / '+requirement(i)+' E/s'
+ return modules.map((_,i)=>i).filter(i=>!s.levels[i]&&!available(s,i)).sort((a,b)=>requirement(a)-requirement(b))[0]
+}
+export function clearanceTip(s,i){
+ const key=modules[i][0]
+ return [line('title',t(key)+' · '+t('lv',{n:1})),line('bonus',t('preview_'+key)),
+  line('price',t('previewPrice',{sum:'🪙'+number(price(i,0))})),
+  t('previewGoal',{n:requirement(i)})+' '+t('baseTip'),i===3?t('previewValve'):null]
+}
+export function clearanceCard(s,i,icon,expanded){
+ const card=document.createElement('details'),header=document.createElement('summary')
+ card.id='clearance'
+ card.dataset.next=i
+ card.open=expanded
+ header.innerHTML='<canvas width="112" height="112"></canvas><small></small><strong></strong><span class="accessMeter"><i></i></span><span class="accessCount"></span>'
+ icon(header.querySelector('canvas').getContext('2d'),i,1)
+ header.querySelector('small').textContent=t('nextAccess')
+ header.querySelector('strong').textContent=t(modules[i][0])
+ header.querySelector('i').style.width=Math.min(100,100*s.model.peak/requirement(i))+'%'
+ header.querySelector('.accessCount').textContent=fmt(s.model.peak)+' / '+requirement(i)+' E/s'
+ const body=document.createElement('div')
+ renderTip(body,clearanceTip(s,i).slice(1))
+ card.ontoggle=()=>{
+  if(card.open&&!expanded&&card.isConnected)card.scrollIntoView({block:'start',inline:'nearest'})
+ }
+ card.append(header,body)
+ return card
 }
 function readout(r,i){
  const seconds=end=>end>r.time?' · '+Math.ceil((end-r.time)/10)+' '+t('secondsUnit'):''
@@ -33,20 +58,20 @@ function readout(r,i){
   case 4:return t('pulse')+' '+Math.floor(r.cells)+' / '+(r.q[5]>=7?200:100)+seconds(r.time<r.end?r.end:r.ready)
   case 5:return t('stamp')+seconds(r.time<r.contract?r.contract:r.stamp)+' · ×'+fmt(r.net*(r.time<r.contract?1.1:1))+(r.q[3]>=10?' · +2':'')
   case 6:return t('threshold')+' '+compact(r.on)+' E · '+t(r.cap?'onState':'offState')
-  case 7:return '+'+r.signal
-  case 8:return t('buffer')+' '+compact(r.buf)+' / '+compact(r.limit)+' E'
+  case 7:return t('relayEffect',{n:r.signal})
+  case 8:return t('buffer')+' '+number(Math.floor(r.buf))+' / '+number(Math.floor(r.limit))+' E'
  }
 }
 export function describeStation(s,m,i){
  const r=s.model
  if(i===ARTIFACT)return [line('title',t('artifactLevel',{n:r.h[0]})),fmt(r.rate)+' × '+fmt((m.unit+m.cap)*m.pulse)+' '+t('powerPer'),line('output',fmt(m.actual)+' E/s'),t('manualTip')]
- const ai=machineAI(s.levels[i]),j=station[i]
+ const ai=machineAI(s.levels[i])
  const thermal=(i===2||i===3)&&r.amp>0
  const balance=r.autoHeat-r.cool
  return [line('title',t(modules[i][0])+' · '+t('lv',{n:s.levels[i]})),
- line('base',t('workingStage')+' '+m.levels[i]+' · '+t('rankSkill')+' '+r.q[j]),
- ai?line('person',(m.bonus[i]?t('releases')+' · '+t('aiLabel'):t('readyAI'))+' '+ai):null,
- m.levels[i]?line('output',(i===2?t('ampGain',{gain:fmt(m.unit-1)}):effect(i,m.levels[i]))+' · '+readout(r,i)):line('warning',t(s.paused?.[i]?'paused':'vacant')),
+ m.levels[i]&&line('base',t('workingStage')+' '+m.levels[i]),
+ ai?line('person',t(m.bonus[i]||!m.levels[i]?'aiStandby':'aiFallback',{rank:ai})):null,
+ m.levels[i]?line('output',(i===2?t('ampGain',{gain:fmt(m.unit-1)}):effect(i,m.levels[i],r.interval))+([0,7].includes(i)?'':' · '+readout(r,i))):line('warning',t(s.paused?.[i]?'paused':'vacant')),
  i===2&&m.levels[i]&&line('base',t('heatPenalty',{loss:100*(1-r.derate)})),
  thermal&&line('base',t('thermalBalance',{cool:r.cool,amp:r.autoHeat})),
  thermal&&r.rate>0&&line(balance>0?'warning':'bonus',t(balance>0?'coolingShort':balance<0?'coolingOK':'coolingEven')),
@@ -54,20 +79,67 @@ export function describeStation(s,m,i){
  i===3&&r.q[4]>=5&&line('bonus',t('valve',{n:valvePower(r.stage[4],r.q[2])})),
  !!m.bonus[i]&&line('bonus',t('bonusLocal')+' +'+fmt(m.bonus[i])+'%')]
 }
+export function mentorTip(s,m,id){
+ const r=s.model,worker=r.crew.find(w=>w.id===id),slots=mentorSlots(r.stage[8])
+ if(!worker||!slots)return t('noMentor')
+ const w=s.crew.find(w=>w.id===id),i=w.job,j=worker.job
+ const active=mentoredIds(r).includes(id),mentees=mentorTargets(r,id)
+ if(j<0||j===8)return active?[displayName(w),t('mentorRemove')]:t('noMentor')
+ const title=line('title',displayName(w)+' · '+t(i===ARTIFACT?'artifact':modules[i][0])+' · '+t('lv',{n:r.h[j]}))
+ if(!mentees)return [title,line('warning',t('mentorFull'))]
+ const preview={...r,crew:r.crew.map(a=>({...a})),mentees}
+ configure(preview)
+ const projected=metrics({model:preview})
+ const left=m,right=projected
+ const rank=worker.effective
+ const rows=[title,change(t('mentorRank'),rank,rank+(active?-1:1))]
+ const unlock=(job,n)=>job>0&&job!==8&&skillRanks.includes(n)&&n<10&&!(job===9&&n===5)
+ if(i===ARTIFACT){
+  rows.push(change(t('workRate'),fmt(left.speeds[id]),fmt(right.speeds[id])))
+ }else{
+  const base=left.levels[i],target=right.levels[i]
+  rows.push(change(t('workingStage'),base,target),line('output',effect(i,base)+(base===target?'':' → '+effect(i,target))))
+  if(left.bonus[i]!==right.bonus[i])rows.push(change(t('bonusLocal'),fmt(left.bonus[i])+'%',fmt(right.bonus[i])+'%'))
+  if(target>base&&unlock(j,target))rows.push(line('bonus',t('mentorSkill'+j+'_'+target)))
+ }
+ if(active){
+  if(unlock(j,r.q[j])&&r.q[j]>preview.q[j])rows.push(line('warning',t('mentorLoss',{effect:t('mentorLoss'+j+'_'+r.q[j])})))
+  for(const row of rows)if(row.before!==undefined)row.loss=true
+  rows.push(line('person',t('mentorRemove')))
+ }
+ return rows
+}
 export function stationControls(parent,s,i,button,send){
  const r=s.model,q=r.q[station[i]],ai=machineAI(s.levels[i])
- const status=document.createElement('small')
- status.textContent=q?((ai?t('aiLabel')+' '+ai+' · ':'')+t('rankSkill')+' '+q):t('needsOperator')
- parent.append(status)
+ if(ai&&q){
+  const status=document.createElement('small')
+  status.textContent=t('aiRank',{rank:ai})
+  parent.append(status)
+ }
  if(!q)return
  const meter=document.createElement('small')
  meter.id='operating'
+ meter.hidden=i===7||i===0
  parent.append(meter)
  const add=(key,id='',on)=>{
-  const label=t(key)+(on===undefined?'':' · '+t(on?'onState':'offState'))
-  const b=button(parent,label,()=>key==='splitSale'?send('split'):send('ability',i,id),'mint')
+  const b=button(parent,t(key),()=>key==='splitSale'?send('split'):send('ability',i,id),'mint')
+  if(on!==undefined)b.setAttribute('aria-pressed',String(!!on))
   delete b.dataset.cost
   b.dataset.ability=key
+ }
+ if(i===0){
+  const rules=[
+   [1,'syncPulse',r.q[5]&&!r.holdFire],
+   [3,'syncCool',r.q[5]&&r.q[2]&&r.q[4]],
+   [5,'syncSale',r.q[5]&&r.q[3]>=5],
+   [7,'syncBuffer',r.q[6]&&r.q[9]&&r.protect]
+  ]
+  for(const [n,key,active] of rules){
+   const rule=document.createElement('small')
+   rule.className=q<n?'tip-note':active?'tip-bonus':'tip-warning'
+   rule.textContent=(q<n?t('syncSkill',{n}):t(active?'onState':'offState'))+' · '+t(key)
+   parent.append(rule)
+  }
  }
  if(i===1&&q>=5)add('splitSale')
  if(i===2)add('vent')
@@ -78,16 +150,29 @@ export function stationControls(parent,s,i,button,send){
   if(q>=7)add('bridge','bridge',r.bridge)
  }
  if(i===5&&q>=5)add('stamp')
- if(i===0&&q>=5)add('splitRule','split',r.split)
  if(i===8){
+  const gauge=document.createElement('meter')
+  gauge.id='bufferGauge'
+  gauge.setAttribute('aria-labelledby','operating')
+  parent.append(gauge)
   add('charge')
   if(q>=3)add(r.protect?'protect':r.bufferFirst?'firstBuffer':'firstBattery','priority')
   if(q>=7)add('routePulse','route',r.precharge)
  }
- if(i===7&&r.stage[8]>=5)for(const [k,[title]] of modules.entries()){
-  if(k===7||!r.crew.some(w=>w.job===station[k]))continue
-  const b=button(parent,t('mentor')+' · '+t(title),()=>send('ability',i,station[k]),r.mentor.slice(0,r.stage[8]>=10?2:1).includes(station[k])?'mint':'')
-  b.dataset.ability='mentor'
+ if(i===7&&r.stage[8]>=5){
+  const selected=mentoredIds(r),label=document.createElement('small')
+  label.textContent=t('mentorExplain',{used:selected.length,n:mentorSlots(r.stage[8])})
+  parent.append(label)
+  for(const w of s.crew){
+   const active=selected.includes(w.id)
+   if(!active&&!r.crew.some(a=>a.id===w.id&&a.job>=0&&a.job!==8))continue
+   const b=button(parent,'',()=>send('ability',i,w.id),active?'mint':'')
+   b.textContent=(active?'✓ ':'')+displayName(w)+(w.job<0?'':' · '+t(w.job===ARTIFACT?'artifact':modules[w.job][0]))
+   if(!active&&selected.length>=mentorSlots(r.stage[8]))b.dataset.count='0'
+   b.dataset.ability='mentor'
+   b.dataset.mentor=w.id
+   b.setAttribute('aria-pressed',String(active))
+  }
  }
 }
 export function refreshStation(s,i){
@@ -95,6 +180,11 @@ export function refreshStation(s,i){
  if(!meter)return
  const r=s.model
  meter.textContent=readout(r,i)
+ if(i===8){
+  const gauge=document.getElementById('bufferGauge')
+  gauge.max=r.limit||1
+  gauge.value=r.buf
+ }
  for(const b of meter.parentNode.querySelectorAll('[data-ability]')){
   switch(b.dataset.ability){
    case 'vent':b.disabled=!r.heat;break
@@ -116,7 +206,7 @@ export function loadReport(s,target,rerun){
   const text=result.ok?'✓ '+t('remaining')+' '+compact(result.min)+' E':result.shortage!=null?t('outage',{n:result.shortage}):t('unstable')
   rows.push(line(result.ok?'bonus':'warning',demand+' E/s · '+text))
  }
- rows.push(test.ok?line('bonus',t('stable')):line('warning',t(test.shortage==null?'fallingTip':test.shortage<10?'emptyTip':'gapTip')))
+ rows.push(test.ok?line('bonus',t('stable')):line('warning',t(test.shortage==null?'fallingTip':test.shortage<10?'testEmptyTip':'gapTip')))
  const details=document.getElementById('loadDetails')
  details.replaceChildren()
  details.tipKey=null

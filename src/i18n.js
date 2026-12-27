@@ -1,6 +1,6 @@
 import en from '../locales/en.js'
 import ru from '../locales/ru.js'
-import {shift} from '../locales/shift.js?v=5'
+import {shift} from '../locales/shift.js?v=22'
 const supported={en,ru}
 const preference='usmcod.language'
 let saved
@@ -33,6 +33,9 @@ export function compact(n){
 export function t(key,args={}){
  const pattern=messages[key]??en[key]
  if(!pattern)throw Error('Missing translation: '+key)
+ return formatMessage(pattern,args)
+}
+export function formatMessage(pattern,args={}){
  const text=pattern.includes('[[')?pattern.replace(/\[\[(\w+):([^\]]+)\]\]/g,(_,key,forms)=>{
   const [one,few,many,other]=forms.split('|')
   return {one,few,many}[plurals.select(args[key])]??other

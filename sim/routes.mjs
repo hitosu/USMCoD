@@ -1,8 +1,8 @@
 // Reproducible route search. Each policy buys from a frontier of independent
 // goals. Quotes, availability and free transfers are re-evaluated after each action.
-import {fresh,configure,person,tick,sell,cost,probe,names,access,machineAI} from '../src/economy/model.mjs'
+import {paydayMs,payStaff,fresh,configure,person,tick,sell,cost,probe,names,access,machineAI} from '../src/economy/model.mjs'
 import {schedule,amount,lifetime} from '../src/rewards.js'
-import {passInterval,passOffers,redeemPass,shifts} from '../src/economy/model.mjs'
+import {shiftCount,passInterval,passOffers,redeemPass,shiftOffer} from '../src/economy/model.mjs'
 export const rng=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
 export const profiles=[0,1,2,3,4,9,25,30,50]
 export const policies=['direct','pulse','automation','staff','relay','controller','buffer','rush','mixed','lean','focus','redeploy']
@@ -13,7 +13,7 @@ export function options(policy,clicks,random){
  const skip=()=>random()<.5
  const active=clicks>0
  return {
-  idle:!active,manual:active&&policy!=='automation',split:active&&(rush||policy==='pulse'||skip()),
+  idle:!active,manual:active&&policy!=='automation',split:active&&policy!=='automation'&&(rush||policy==='pulse'||skip()),
   ai:policy==='automation'||!lean&&varied&&skip(),redeploy:policy==='redeploy',power:policy!=='direct',
   seller:!active||policy==='automation'||!rush&&(!varied||skip()),
   relay:policy==='relay'||policy==='automation'||policy==='redeploy'||policy==='direct'||rush||!['staff','pulse'].includes(policy)&&skip(),
@@ -28,11 +28,11 @@ export function options(policy,clicks,random){
 }
 function choose(s,p,c){
  // Relative priorities are independent of the price multipliers under test.
- const crew=s.crew,h=s.h,index=crew.map(w=>w.job),signal=s.signal
+ const crew=s.crew,h=s.h,index=crew.map(w=>w.job)
  let best=null
  const job=i=>index.indexOf(i)
  const free=crew.findIndex(w=>w.job<0)
- const transfer=crew.findIndex(w=>w.job>0&&machineAI(h[w.job])>=w.rank+(w.job===8?0:signal)&&w.job!==8&&
+ const transfer=crew.findIndex(w=>w.job>0&&machineAI(h[w.job])>=w.effective&&w.job!==8&&
    !(w.job===3&&s.stage[3]<4&&!c.manual))
  function offer(i,score,type,id,to=i){
   const price=cost(s,p,type,id)
@@ -46,9 +46,9 @@ function choose(s,p,c){
   if(c.redeploy&&free<0&&transfer<0&&!s.stage[i]){
    let station=-1,cheapest=cost(s,p,'hire')
    for(const w of crew){
-    if(w.job<=0||w.job===8||w.rank+signal>10)continue
+    if(w.job<=0||w.job===8||w.effective>10)continue
     let level=h[w.job],bill=0
-    while(machineAI(level)<w.rank+signal)bill+=p.hardware[w.job][level++]
+    while(machineAI(level)<w.effective)bill+=p.hardware[w.job][level++]
     if(bill>0&&bill<cheapest){cheapest=bill;station=w.job}
    }
    if(station>=0){offer(station,score*c.bias[i]/c.bias[station],'build',station);return}
@@ -71,7 +71,7 @@ function choose(s,p,c){
  const tr=[0,11,30,150,340,1500,5200,17000,45000,100000,700000]
  for(let id=0;id<crew.length;id++){
   const w=crew[id]
-  if(w.job!==0||w.rank+signal>=10||limited&&w.rank>=8)continue
+  if(w.job!==0||w.effective>=10||limited&&w.rank>=8)continue
   offer(0,tr[w.rank]*(c.heavy?.7:1),'train',id)
  }
  const levels=[
@@ -107,7 +107,7 @@ function choose(s,p,c){
    if(i===4)desired=Math.max(level,5)
    if(i===2&&level>=7&&!limited)desired=10
    if(c.redeploy&&[1,3,4].includes(i))desired=Math.min(desired,i===1?3:5)
-   if(rank+(i===8?0:signal)<desired)offer(i,Math.max(list[0]*.65,tr[rank]*.85)*factor,'train',operator)
+   if(crew[operator].effective<desired)offer(i,Math.max(list[0]*.65,tr[rank]*.85)*factor,'train',operator)
   }
  }
  if(!best&&limited){c.fallback=true;return choose(s,p,c)}
@@ -116,22 +116,24 @@ function choose(s,p,c){
 function apply(s,a){
  const {type,id,to,price}=a
  s.cash-=price
- if(type==='hire')s.crew.push(person(to))
+ if(type==='hire')s.crew.push({...person(to),id:s.crew.length})
  if(type==='build')s.h[id]++
  if(type==='move')s.crew[id].job=to
  if(type==='train')s.crew[id].rank++
+ // Keep two preferred people for the Relay when the policy buys it.
+ if(s.h[8]>=5)s.mentees=[5,6,0].flatMap(job=>s.crew.filter(w=>w.job===job).map(w=>w.id)).slice(0,2)
  configure(s)
 }
 export function play(policy,clicks,seed,p=prices,trace=false,override={}){
  const random=rng(seed),loot=schedule(rng(seed+9847)),collect=rng(seed+96812)
  const c={...options(policy,clicks,random),...override},s=fresh()
- s.bridge=c.bridge;s.pipe=c.pipe;s.split=c.split
+ s.bridge=c.bridge;s.pipe=c.pipe
  const events=[],marks={},gaps=[],quiet=[],opens={}
  let last=0,attention=0,moves=0,drops=0,steps=0,carry=0,earliest=0,check=0,taps=0
  // No clicks after induction for the idle profile.
  const startSpeed=Math.max(1,clicks)
  for(let k=0;s.e<20;k++)tick(s,Math.min(20-s.e,Math.floor((k+1)*startSpeed/10)-Math.floor(k*startSpeed/10)))
- sell(s);s.cash-=20;s.crew.push(person(0));configure(s)
+ sell(s);s.cash-=20;s.crew.push({...person(0),id:0});configure(s)
  let a=choose(s,p,c),next=s.time
  const start=s.time
  s.passSeed=Math.imul(seed,2654435761)>>>0
@@ -151,7 +153,8 @@ export function play(policy,clicks,seed,p=prices,trace=false,override={}){
    const offers=passOffers(s)
    let best=-1,value=0
    offers.forEach((w,i)=>{
-    const gain=(w.job===0?w.speed/1e6:s.b[w.job])*shifts[i].duration*(shifts[i].factor-1)
+    const {factor,rarity}=shiftOffer(s,i)
+    const gain=shiftCount(w.job,i,rarity)*(1-1/factor)*(w.job===5?8:1)
     if(gain>value){best=i;value=gain}
    })
    if(best>=0)redeemPass(s,offers[best],best)
@@ -172,6 +175,7 @@ export function play(policy,clicks,seed,p=prices,trace=false,override={}){
   const effectiveClicks=response(taps+raw)-response(taps)
   taps+=raw
   tick(s,effectiveClicks,c.manual,0,gift);carry%=10
+  if((s.time-start)%(paydayMs/100)===0)payStaff(s)
   if(t<next)continue
   next=t+c.visit
   // Sales are held while preparing a real, fully charged test.

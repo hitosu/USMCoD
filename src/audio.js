@@ -1,5 +1,5 @@
 // The room owns its score. The audio graph is shared across room changes.
-import {createScore} from './score.js?v=6'
+import {createScore} from './score.js?v=7'
 const effects={
  'lift-male':['lift-male',.85,1,.3],'lift-female':['lift-female',.85,1,.3],
  tap:['tap',1.32,1,0],clickLayer:['servo',.39,1.32,0],worker:['tap',.21,.84,.19],arm:['servo',.12,1,.24],
@@ -66,13 +66,32 @@ export function createSound(error){
   stop(key==='lift-male'?'lift-female':'lift-male')
   play(key)
  }
+ function denied(){
+  const t=ctx.currentTime
+  if(t-(last.get('denied')??-Infinity)<.22)return
+  last.set('denied',t)
+  const source=ctx.createOscillator(),gain=ctx.createGain()
+  source.type='triangle'
+  source.frequency.setValueAtTime(245,t)
+  source.frequency.exponentialRampToValueAtTime(132,t+.115)
+  gain.gain.setValueAtTime(0,t)
+  gain.gain.linearRampToValueAtTime(.12,t+.008)
+  gain.gain.exponentialRampToValueAtTime(.0001,t+.155)
+  source.connect(gain).connect(ctx.destination)
+  voices.set('denied',{source,gain})
+  source.onended=()=>voices.delete('denied')
+  source.start(t)
+  source.stop(t+.16)
+ }
  function silence(){
+  stop('denied')
   for(const key of Object.keys(effects))stop(key)
   clearTimeout(streamTimer)
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)silence();score()})
  function play(key){
   if(!ctx||muted||document.hidden)return
+  if(key==='denied')return denied()
   const [file,volume,rate,interval]=effects[key]
   if(ctx.currentTime-(last.get(key)??-Infinity)<interval)return
   last.set(key,ctx.currentTime)
@@ -87,7 +106,7 @@ export function createSound(error){
  }
  return {
   play,lift,release,silence,get muted(){return muted},get musicOff(){return musicOff},
-  setRoom(id){silence();room=id;score()},
+  setRoom(id){if(room===id)return;silence();room=id;score()},
   toggleEffects(){muted=!muted;localStorage.setItem('quiet',+muted);silence();play('tap')},
   toggleMusic(){musicOff=!musicOff;localStorage.setItem('musicOff',+musicOff);score()},
   update(cues,m,staffed,full){

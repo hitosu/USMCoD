@@ -54,15 +54,28 @@ All figures are marginal coin costs. An H1 price buys the installation once. H2 
 
 From hire 13 onward multiply the previous hire price by 1.35 and round up each time. For hardware and training after level 10 multiply the previous undiscounted step by five. Apply eligible discounts to individual steps and round up. There is no designed maximum upgrade level. Only human posts and visual tiers stop at ten.
 
-**Midgame trade-off.** Upgrading an H6 Battery to H7 costs 510 and raises AI from rank 4 to 5. This frees a rank 5 specialist while retaining split sales. Hiring employee seven and training to 5 costs 1,200 + 286 = 1,486. The Personnel tab previews working level, skills and the human bonus before a transfer.
+**Midgame trade-off.** Upgrading an H6 Battery to H7 costs 510 and raises AI from rank 4 to 5. This frees a rank 5 specialist while retaining split sales. Hiring employee seven and training to 5 costs 1,200 + 286 = 1,486. The Personnel tab previews working level, the resulting machine effect and the human bonus before a transfer.
 
 ## Floor rewards and attention
 
-Every 75 seconds after onboarding, a clock appears for 12 seconds if anyone is at work. Three square cards pair randomly sampled operators with fixed offers. The first doubles the employee's contribution for 20 seconds, the second triples it for 10 seconds, and the third multiplies it by 1.5 for 40 seconds. The draw uses a saved seed and the pass number. Operators are distinct until all eligible workers have appeared. Paused, carried, walking and reserve employees are excluded. The 12-second limit only applies to the clock on the floor. Claiming it saves the three assignments and opens a mandatory, untimed choice. Production continues, but other actions and pickup timers pause. Reloading restores the pending choice. The selected boost starts when confirmed.
+Every 75 seconds after onboarding a clock can appear for 12 seconds. Eligible operators work the Monolith, Resonator or Controller and have no active overtime. A Controller already checking every 0.1 seconds cannot benefit and is excluded. Passive devices, paused stations, people in transit and Reserve are excluded. Draw three cards without replacement until the eligible pool is exhausted. Each card independently rolls rarity using the saved seed and clock number. Picking up the clock saves an untimed choice. Skip consumes the clock and awards half a standard coin pickup at full share, once per claimed clock. Credit it to the same statistics row as floor pickups. Overtime carries no pay premium. Production continues while all other actions and pickups are suspended.
 
-A single click activates the chosen person's card. The shrinking ring displays the remaining time and multiplier. The boost follows that person through transfers. On the Monolith it affects click speed. On equipment it multiplies only the local human bonus b. It never increases base clearance or projected load-test rates. The simulator chooses the highest estimated incremental contribution over the offer duration.
+| Common profile | Speed | Monolith clicks | Resonator launches | Controller checks |
+|---|---:|---:|---:|---:|
+| Standard | ×2 | 40 | 2 | 8 |
+| Sprint | ×3 | 30 | 1 | 6 |
+| Extended | ×1.5 | 60 | 3 | 12 |
 
+At one click per second the three Monolith offers correspond to 20, 10 and 40 seconds of uninterrupted boosted work. Higher ranks finish sooner. Each physical click spends one use. A free fifth-click bonus costs no additional use. Controller budgets use a five-second reference check. A Resonator pulse plus recovery takes roughly 15 seconds, so launches use much smaller budgets. Each activation schedules a shorter recovery or check interval by dividing the normal interval by the speed factor and rounding down to whole tenths, with a one-tick minimum.
 
+| Rarity | Chance | Frame | Use count | Speed increase above ×1 |
+|---|---:|---|---:|---:|
+| Common | 65% | Steel | ×1 | ×1 |
+| Rare | 25% | Blue | ×2 | ×1 |
+| Epic | 8% | Purple | ×2 | ×1.5 |
+| Legendary | 2% | Gold | ×3 | ×2 |
+
+A Controller check spends one use even if no pulse fires. Waiting between actions never spends uses. Lifting an operator immediately forfeits all remaining uses, even on cancellation or return to the same post. Direct reassignment and release to Reserve also end overtime. Pausing the machine preserves the count. Temporary boosts are excluded from clearance and load projections.
 
 After the first assignment, spawn at most one reward at a time on accessible floor space away from people, installations and obstructing UI. Avoid new spawns while carrying someone, viewing the map, using a blocking dialog or hiding the tab. A pickup lasts **five seconds**. Collection lifts and fades the icon, credits the resource and adds a rotating incident to the journal. The running joke is that someone misplaced company property.
 

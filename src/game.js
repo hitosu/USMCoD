@@ -1,31 +1,32 @@
-import {t as tr,locale,number,money,compact,language,saveLanguage} from './i18n.js'
+import {t as tr,locale,number,money,compact,language,saveLanguage} from './i18n.js?v=22'
 import {liftVoice} from './names.js?v=24'
 import {displayName as name} from './personnel-names.js'
 import {coins,coinHTML} from './coins.js?v=23'
-import {drops,amount,spot} from './rewards.js?v=23'
+import {drops,amount,spot,skipReward} from './rewards.js?v=24'
 import {swing,fastPull,missedDrop,followDrop,remainingWalk,door,atDoor} from './carry.js?v=53'
 import {obstacles,workplace} from './paths.js?v=4'
-import {line,change,renderTip} from './tooltip.js?v=23'
-import {setupJournal,overflowLog,pickupNotes} from './journal.js?v=42'
-import {createSound} from './audio.js?v=57'
+import {line,change,renderTip} from './tooltip.js?v=24'
+import {setupJournal,overflowLog,pickupNotes,logLine} from './journal.js?v=44'
+import {createSound} from './audio.js?v=59'
 import {frameLoop} from './frames.js'
 import {roomSize,roomBackground} from './room-view.js'
 import {facility} from './map.js?v=46'
-import {statistics} from './performance.js?v=36'
-import {artifactPrice,RELAY,nextRelay,unlocked,belowStation,upgradePrice,trainingEffect,hasVacancy,workingAt} from './lab.js?v=54'
-import {guide} from './guide.js?v=24'
-import {badge} from './display.js'
+import {statistics} from './performance.js?v=49'
+import {upgradePlan,RELAY,nextRelay,unlocked,belowStation,trainingEffect,hasVacancy,workingAt} from './lab.js?v=59'
+import {guide} from './guide.js?v=25'
+import {badge,aiChip,instrument,bufferGauge} from './display.js?v=6'
 import {sockets,slotPanel} from './slots.js?v=3'
-import {maxSlots,staffing,artifactSpeed,lateGrowth,reserveLimit,reserveCount,reserveFull} from './lab.js?v=54'
+import {maxSlots,staffing,artifactSpeed,lateGrowth,reserveLimit,reserveCount,reserveFull} from './lab.js?v=59'
 import {production,target as supplyTarget} from './grid.js?v=23'
-import {modules,price,tuition,hire,ARTIFACT,stage,canSell,quote,stats,trainingPlan,workerRank} from './lab.js?v=54'
+import {modules,price,tuition,hire,ARTIFACT,stage,canSell,quote,stats,trainingPlan,workerRank} from './lab.js?v=59'
 import {column,machineArt} from './machines.js?v=3'
-import {sheet} from './sheets.js'
-import {machineAI,passInterval,passLifetime,passAge,passOffers,shifts} from './economy/model.mjs'
-import {station} from './economy/play.mjs'
-import {courseQuote} from './lab.js?v=54'
-import {backup,readBackup} from './backup.js'
-import {clearance,effect,describeStation,stationControls,refreshStation,loadReport} from './shift.js?v=4'
+import {sheet} from './sheets.js?v=3'
+import {salary,payroll,machineAI,passInterval,passLifetime,passAge,eligibleShift,shiftCount,passOffers,shiftOffer,activeShift,rarities} from './economy/model.mjs?v=20'
+import {station,tapCooldown,overtimeInfo} from './economy/play.mjs?v=20'
+import {courseQuote} from './lab.js?v=59'
+import {backup,readBackup} from './backup.js?v=2'
+import {clearance,clearanceTip,clearanceCard,effect,mentorTip,describeStation,stationControls,refreshStation,loadReport} from './shift.js?v=11'
+window.shiftStartup?.('modules ready',{locale})
 const $=id=>document.getElementById(id)
 const room=$('room'),ctx=room.getContext('2d'),cursor=$('cursor'),hand=cursor.getContext('2d')
 const list=$('list'),bottom=$('bottom'),pop=$('popup'),report=$('loadReport')
@@ -73,18 +74,70 @@ pass.hidden=true
 pass.setAttribute('aria-label',tr('passTip'))
 pop.before(pass)
 const chooser=$('overtime'),choices=$('passChoices'),cursorHome=cursor.parentNode
-for(const id of ['passTitle','passChoose'])$(id).textContent=tr(id)
+for(const id of ['passTitle','passChoose','passUnpaid'])$(id).textContent=tr(id)
 chooser.oncancel=e=>e.preventDefault()
 let lootDelay=0,choiceStarted
-chooser.onclose=()=>{if(cursor.parentNode===chooser)cursorHome.append(cursor)}
-function shiftText(slot){
- const {factor,duration}=shifts[slot]
- return {factor,seconds:duration/10}
+const passTip=document.createElement('div')
+passTip.id='passDetails'
+passTip.role='tooltip'
+passTip.popover='manual'
+passTip.hidden=true
+chooser.append(passTip)
+let detailTimer
+function hidePassTip(){
+ clearTimeout(detailTimer)
+ if(!passTip.hidden)passTip.hidePopover?.()
+ passTip.hidden=true
 }
+chooser.onclose=()=>{
+ hidePassTip()
+ if(cursor.parentNode===chooser)cursorHome.append(cursor)
+}
+function passDetails(card,w,info){
+ const title=tr(w.job===ARTIFACT?'artifact':modules[w.job][0])+' · '+tr('lv',{n:w.job===ARTIFACT?s.artifactLevel:s.levels[w.job]})
+ const rows=[line('title',title),line('bonus',shiftDescription(info)),tr('shiftHow'+info.job)]
+ if(info.job===7&&s.model.q[7]>=7&&s.model.q[9]&&s.model.q[6]&&s.model.protect)rows.push(tr('shiftBuffer'))
+ rows.push(line('warning',tr('shiftLost')))
+ card.setAttribute('aria-description',rows.map(row=>row.text??row).join(' '))
+ function showDetails(){
+  if(!chooser.open||!card.isConnected)return
+  renderTip(passTip,rows)
+  passTip.hidden=false
+  passTip.showPopover?.()
+  const box=card.getBoundingClientRect(),width=passTip.offsetWidth,height=passTip.offsetHeight
+  const x=box.left+(box.width-width)/2
+  const y=box.bottom+9+height<innerHeight?box.bottom+9:box.top>height+9?box.top-height-9:box.top
+  passTip.style.left=Math.max(5,Math.min(innerWidth-width-5,x))+'px'
+  passTip.style.top=Math.max(5,Math.min(innerHeight-height-5,y))+'px'
+ }
+ card.showPassDetails=showDetails
+ let inspected=false
+ card.onpointerenter=e=>{
+  if(e.pointerType==='mouse')detailTimer=setTimeout(showDetails,250)
+ }
+ card.onpointerleave=card.onpointercancel=card.onblur=hidePassTip
+ card.onpointerdown=e=>{
+  inspected=false
+  if(e.pointerType==='mouse')return
+  hidePassTip()
+  detailTimer=setTimeout(()=>{inspected=true;showDetails()},420)
+ }
+ card.onpointerup=e=>{if(e.pointerType!=='mouse')clearTimeout(detailTimer)}
+ card.oncontextmenu=e=>e.preventDefault()
+ card.onkeydown=()=>{inspected=false}
+ card.addEventListener('click',e=>{
+  if(inspected){inspected=false;e.stopImmediatePropagation()}
+ },true)
+}
+chooser.addEventListener('keydown',e=>{
+ if(e.key==='Tab')requestAnimationFrame(()=>document.activeElement?.showPassDetails?.())
+})
+const gradeColors=["#dae6ef","#65bfff","#cf90ff","#ffd05c"]
 pass.onclick=()=>{
  stopHold()
  send('claimPass')
 }
+$('skipPass').onclick=()=>send('skipPass')
 function syncChoice(){
  if(!s.model.pendingPass){
   if(chooser.open){
@@ -98,6 +151,8 @@ function syncChoice(){
  choiceStarted=performance.now()
  const offers=passOffers(s.model)
  if(!offers.length)return
+ $('passChoose').textContent=tr(matchMedia('(pointer: coarse)').matches?'passHold':'passChoose')
+ coins($('skipPass'),tr('skipPass',{sum:money(skipReward(m.nominal))}),true)
  choices.replaceChildren()
  for(const [slot,operator] of offers.entries()){
   const w=s.crew.find(w=>w.id===operator.id)
@@ -107,10 +162,19 @@ function syncChoice(){
   station.width=station.height=96
   machineIcon(station.getContext('2d'),w.job,w.job===ARTIFACT?s.artifactLevel??1:s.levels[w.job])
   station.setAttribute('aria-label',tr(w.job===ARTIFACT?'artifact':modules[w.job][0]))
-  icons.append(portrait(w),station)
+  const {rarity}=shiftOffer(s.model,slot)
+  const label=document.createElement('small'),level=levelPlate(rank(w))
+  label.textContent=tr('rarity'+rarities[rarity].key)
+  card.dataset.grade=rarity
+  card.style.setProperty('--accent',gradeColors[rarity])
+  level.className='passLevel'
+  level.style.width=''
+  icons.append(level,portrait(w),station)
   title.textContent=name(w)
-  desc.textContent=tr('passEffect'+operator.job,shiftText(slot))
-  card.append(icons,title,desc)
+  const info=overtimeInfo(s,operator.id,slot)
+  coins(desc,shiftDescription(info,true),true)
+  card.append(label,icons,title,desc)
+  passDetails(card,w,info)
   card.onclick=()=>{
    send('overtime',slot,w.id)
   }
@@ -118,10 +182,23 @@ function syncChoice(){
  }
  chooser.append(cursor)
  chooser.showModal()
+ centerChoice()
 }
+function centerChoice(){
+ if(!chooser.open)return
+ const box=room.getBoundingClientRect()
+ chooser.style.maxWidth=Math.max(0,Math.min(innerWidth-12,Math.max(310,box.width-12)))+'px'
+ const align=(start,span,screen,size)=>Math.max(4,Math.min(screen-size-4,start+(span-size)/2))+'px'
+ chooser.style.left=align(box.left,box.width,innerWidth,chooser.offsetWidth)
+ chooser.style.top=align(box.top,box.height,innerHeight,chooser.offsetHeight)
+}
+const choiceLayout=new ResizeObserver(centerChoice)
+choiceLayout.observe(chooser)
+choiceLayout.observe(room)
+window.addEventListener('resize',centerChoice)
 function updatePass(ready){
  const r=s.model,age=passAge(r),serial=Math.floor(age/passInterval)
- if(serial<=(r.lastPass??0)||age%passInterval>=passLifetime||!r.crew.some(w=>w.job>=0)){
+ if(serial<=(r.lastPass??0)||age%passInterval>=passLifetime||!r.crew.some(w=>eligibleShift(r,w))){
   pass.hidden=true
   return
  }
@@ -183,25 +260,33 @@ function updateLoot(t){
 }
 const pickupNote=pickupNotes()
 const overflow=overflowLog(localStorage,key+'.overflow',sum=>{
- const msg=tr('autoSold',{sum:money(sum)})
+ const msg=logLine('autoSold',{sum:money(sum)})
  record(msg)
  show(msg)
 })
 document.documentElement.lang=locale
 const tabs=['actions','staff','upgrades']
 for(const key of tabs)$(key).textContent=tr(key)
+window.shiftStartup?.('art')
 show(tr('loading'))
+function startupError(error){
+ console.error(error)
+ journal.notice(tr('startupFailed',{reason:error?.message||String(error)}))
+}
+
 room.setAttribute('aria-label',tr('room'))
 const story=w=>tr('bio_'+w.gender+'_'+w.bio)
-const rank=w=>workerRank(w,m.aura)
+const rank=w=>workerRank(w,m.aura,m.mentees)
 function compareModule(i,old,next){
- return [change(tr('workingStage'),effect(i,old.levels[i]),effect(i,next.levels[i]))]
+ return [change(tr('performance'),effect(i,old.levels[i]),effect(i,next.levels[i]))]
 }
 const sound=createSound(e=>{console.warn(e);journal.notice(tr('audioError'))})
 const play=sound.play
 function audioLabel(){
- $('sound').textContent=tr(sound.muted?'soundOff':'soundOn')
- $('music').textContent=tr(sound.musicOff?'musicOff':'musicOn')
+ for(const [id,enabled] of [['sound',!sound.muted],['music',!sound.musicOff]]){
+  $(id).textContent=tr(id)
+  $(id).setAttribute('aria-pressed',String(enabled))
+ }
 }
 $('sound').onclick=()=>{sound.toggleEffects();audioLabel()}
 $('music').onclick=()=>{sound.toggleMusic();audioLabel()}
@@ -280,10 +365,25 @@ $('reset').onclick=()=>{
  location.reload()
 }
 
+const pendingSheets=new Set()
+async function initialSheet(file,...args){
+ pendingSheets.add(file)
+ try{
+  const frames=await sheet(file,...args)
+  window.shiftStartup?.('sprite ready',file)
+  return frames
+ }catch(error){
+  startupError(new Error(file+'.webp — '+error.message))
+  throw error
+ }finally{pendingSheets.delete(file)}
+}
+const loadingTimer=setTimeout(()=>journal.notice(tr('loadingArt',{files:[...pendingSheets].join(', ')})),2500)
 const [[floor],sprites,hands,[coinSprite],hats,clerk,poses]=await Promise.all([
- sheet('floor',1,1),sheet('atlas',3,3,true),sheet('hand',3,2),
- sheet('rewards',2,1),sheet('hats',3,3),sheet('clerk-anim',4,3),sheet('clerk',2,2)
-])
+ initialSheet('floor',1,1),initialSheet('atlas',3,3,true),initialSheet('hand',3,2),
+ initialSheet('rewards',2,1),initialSheet('hats',3,3),initialSheet('clerk-anim',4,3),initialSheet('clerk',2,2)
+]).finally(()=>clearTimeout(loadingTimer))
+window.shiftStartup?.('init')
+show(tr('loadingShift'))
 const workers=[],loadingCrew=[]
 const tiers=[null,sprites]
 const animationSheets=new Map()
@@ -306,7 +406,7 @@ function machineIcon(g,i,n){
  c.dataset.machineLevel=tier(n)
  g.drawImage(i===ARTIFACT?art(n)[0]:machineFrame(i,n,0,false),0,0,c.width,c.height)
 }
-const activity=modules.map(()=>0)
+const activity=modules.map(()=>0),rejectedUntil=modules.map(()=>0)
 function machineFrame(i,n,t,working){
  if(column(i)>=0)return machineSprite(i,n,t,working)
 
@@ -385,15 +485,33 @@ function anchor(x,y){
  ctx.scale(1/sx,1/sy)
  ctx.translate(-x,-y)
 }
-function drawLevel(n,x,y,warningSide=0,station){
+function drawCooldown(i,x,y,scale){
+ const timer=tapCooldown(s.model,i)
+ if(!timer)return
+ const denied=performance.now()<rejectedUntil[i]
+ const width=Math.round(56*scale),height=Math.round(9*scale)
+ const left=Math.round(x-width/2),top=Math.round(y+16*scale)
+ ctx.fillStyle='#050c17'
+ ctx.fillRect(left,top,width,height)
+ ctx.fillStyle=denied?'#ff5941':'#415263'
+ ctx.fillRect(left+1,top+1,width-2,height-2)
+ ctx.fillStyle=denied?'#ffb29a':'#ffcd58'
+ ctx.fillRect(left+1,top+1,Math.ceil((width-2)*timer.left/timer.total),height-2)
+}
+function drawLevel(n,x,y,warningSide=0,station,ai=0){
  anchor(x,y)
  const scale=badgeScale
  if(station!==undefined){
   const plate=indicators[station]
+  if(station!==ARTIFACT)drawCooldown(station,x,y,scale)
   if(station===ARTIFACT){
    const h=Math.round(22*Math.min(1.25,scale))
    const width=plate.width/3
    ctx.drawImage(plate,Math.round(x-width/2),Math.round(y+15*scale+2),width,h)
+  }else if(ai){
+   const chip=aiChip(ai),width=chip.width/3
+   x-=(width+3)*scale/2
+   ctx.drawImage(chip,Math.round(x+(badge(n).width/6+3)*scale),Math.round(y-15*scale),width*scale,30*scale)
   }else{
    const side=Math.round(20*scale)
    ctx.drawImage(plate,Math.round(x+badge(n).width*scale/6-10*scale),Math.round(y-side/2),side,side)
@@ -416,6 +534,32 @@ function drawLevel(n,x,y,warningSide=0,station){
  }
  ctx.restore()
 }
+// Head center and hat size in hundredths of a crew frame, indexed by sprite.
+const headFits=[
+ [54,20,66],[55,20,65],[54,24,54],[54,20,70],
+ [53,21,62],[53,23,57],[54,24,55],[55,21,62]
+]
+// The brim sits higher inside the helmet and crown frames than in the caps.
+const brimOffsets=[0,1,0,4,4,4,5,4,5]
+function drawHat(g,id,frame,index,x,y,size){
+ const [cx,cy,width]=headFits[id]
+ const held=frame>=8
+ const unit=size/100
+ // The ear guards track the hairline and clear the goggles during a stride.
+ if((id===5||id===1)&&index>=3&&index<=5){
+  const shift=id===1?(held?5:0):held?6:frame<4?3:0
+  const span=(id===1?69:66)*unit
+  g.save()
+  g.translate(x+shift*unit,y-(id===1?24:22)*unit)
+  g.rotate(id===1?-.14:-.23)
+  g.drawImage(hats[index],-span/2,-span/2,span,span)
+  g.restore()
+  return
+ }
+ const left=cx+(held?3:0)-50-width/2
+ const top=cy+brimOffsets[index]-(held?1:0)-50-width/2
+ g.drawImage(hats[index],x+unit*left,y+unit*top,unit*width,unit*width)
+}
 function person(g,w,frame,x,y,size){
  const id=w.sprite
  if(!workers[id]){
@@ -430,12 +574,56 @@ function person(g,w,frame,x,y,size){
   return
  }
  g.drawImage(workers[id][frame],x-size/2,y-size/2,size,size)
- if(w.level>1){
-  const h=size*.62
-  g.drawImage(hats[tier(w.level)-2],x-h/2+(frame>=8?size*.09:0),y-size*(frame>=8?.25:.32)-h/2,h,h)
- }
+ if(w.level>1)drawHat(g,id,frame,tier(w.level)-2,x,y,size)
 }
-const engine=new Worker('src/worker.js?v=6',{type:'module'})
+// Keep one stable reference for the map, statistics and room controls.
+let waitingForResume=document.hidden
+let transport,bootTimer,stopped=false,localMode=false
+const engine={
+ postMessage(data){transport?.postMessage(data)},
+ terminate(){stopped=true;clearTimeout(bootTimer);transport?.terminate()}
+}
+function startEngine(save){
+ const initialize=port=>{
+  transport=port
+  waitingForResume=false
+  port.onmessage=event=>{
+   if(stopped||port!==transport)return
+   if(!s){
+    clearTimeout(bootTimer)
+    window.shiftStartup?.('first response',{type:event.data.event?.type,localMode})
+   }
+   engine.onmessage(event)
+  }
+  window.shiftStartup?.('request shift',{localMode,hasSave:!!save,hidden:document.hidden})
+  port.postMessage({type:'init',save,hidden:document.hidden})
+ }
+ async function fallback(reason){
+  if(stopped||s||localMode)return
+  localMode=true
+  clearTimeout(bootTimer)
+  transport?.terminate()
+  transport=null
+  window.shiftStartup?.('worker fallback',String(reason))
+  console.warn('Starting local simulation',reason)
+  show(tr('loadingLocal'))
+  try{
+   const {attachSimulation}=await import('./worker.js?v=21')
+   if(stopped)return
+   const {port1,port2}=new MessageChannel()
+   const detach=attachSimulation(port2)
+   port1.terminate=()=>{detach();port1.close();port2.close()}
+   bootTimer=setTimeout(()=>startupError(new Error(tr('shiftTimeout'))),6000)
+   initialize(port1)
+  }catch(error){startupError(error)}
+ }
+ try{
+  const worker=new Worker('src/worker.js?v=21',{type:'module'})
+  worker.onerror=e=>{if(!s)fallback(e.message||'Worker failed to load')}
+  bootTimer=setTimeout(()=>fallback('Worker startup timeout'),4500)
+  initialize(worker)
+ }catch(error){fallback(error)}
+}
 const facilityView=facility(engine,drawPreview,levelPlate)
 function drawPreview(canvas,state){
  const g=canvas.getContext('2d')
@@ -458,14 +646,11 @@ function portrait(w){
  return c
 }
 const dashboard=statistics(engine,{
- name,story,plate:levelPlate,
+ name,story,overtimeTip,plate:levelPlate,
  explain,stationInfo:i=>stationInfo(i,true),
  actions(up,train,i,n){
   const title=tr(i===ARTIFACT?'artifact':modules[i][0])
-  const cost=i===ARTIFACT?artifactPrice(n):upgradePrice(s,i)
-  const b=upgradeButton(up,title,n,cost,()=>send('upgrade',i))
-  b.dataset.upgrade=i
-  b.disabled=s.money<cost
+  const b=stationUpgrade(up,i)
   const plan=trainingPlan(s,i)
   const group=upgradeButton(train,title,n-1,plan.cost,()=>send('trainAll',i),true)
   group.classList.add('mint')
@@ -503,7 +688,10 @@ function persist(){
  }catch{return false}
 }
 window.addEventListener('pagehide',persist)
-try{save=JSON.parse(localStorage.getItem(key))}catch{}
+try{
+ save=JSON.parse(localStorage.getItem(key))
+ window.shiftStartup?.('save checked',{found:!!save,overview:!!save?.overview})
+}catch{window.shiftStartup?.('save read failed')}
 engine.onmessage=({data})=>{
  if(data.performance){dashboard.render(data.performance,s,m);return}
  if(data.balance){
@@ -524,6 +712,7 @@ engine.onmessage=({data})=>{
  const earned=data.cues.revenue||0
  if(earned)overflow(earned)
  s=data.state;m=data.m
+ if(data.payday&&!journal.payday(data.payday))journal.notice(tr('noSave'))
  pendingSave=true
  if(document.hidden||type==='checkpoint'||waitingForResume&&type!=='resume'){
   persist()
@@ -537,13 +726,20 @@ engine.onmessage=({data})=>{
   indicators=[]
  }
  syncChoice()
- if(type==='init'||type==='resume')frames.start()
+ if(type==='init'||type==='resume'){
+  window.shiftStartup?.('running')
+  frames.start()
+ }
+ if(['init','resume','upgrade','view','handover'].includes(type)){
+  $('statistics').hidden=!s.overview&&(s.artifactLevel??1)<5
+  dashboard.setOverview(!!s.overview)
+ }
  if(type==='upgrade'||type==='trainAll'||type==='resume')dashboard.request()
- if(type==='init'||type==='resume'||type==='upgrade')$('statistics').hidden=(s.artifactLevel??1)<5
  if(type==='init'||type==='resume'||type==='view'||type==='handover')updateView()
  if(data.summary)facilityView.report(data.summary)
  if(s.overview&&type==='auto'){
   updateResources(data.summary)
+  window.shiftStartup?.('tick')
   if(performance.now()-lastSave>=2000)persist()
   return
  }
@@ -562,13 +758,13 @@ engine.onmessage=({data})=>{
  if(type==='settle')return
  if(type==='reserve'&&result){
   expanded.roster=true
-  selected=id
+  selected=-1
   if(activeTab==='staff')list.scrollTop=0
   show(tr('idle'))
  }
  let entry
  if(type==='exit'&&data.event.viaDoor){
-  if(result)entry=tr('logReserve',{name:name(s.crew.find(w=>w.id===id))})
+  if(result)entry=logLine('logReserve',{name:name(s.crew.find(w=>w.id===id))})
   else{
    runs.delete(id)
    send('return',undefined,id)
@@ -578,7 +774,7 @@ engine.onmessage=({data})=>{
  if(type==='handover'){
   $('handover').disabled=false
   if(result){
-   show(entry=tr('handedOver'))
+   show(entry=logLine('handedOver'))
    const note=document.createElement('button')
    note.id='commissioned'
    note.textContent=tr('commissioned')
@@ -588,15 +784,18 @@ engine.onmessage=({data})=>{
   }
   else renderReport()
  }
- if(type==='init')show(entry=save?tr('resume'):tr('welcome'))
+ if(type==='init')show(entry=logLine(save?'resume':'welcome'))
  if(type==='claimPass'){
   if(result){
    play('device')
    collectIcon(pass)
   }
+ }else if(type==='skipPass'&&result){
+  play('sell')
+  show(entry=logLine('passSkipped',{sum:money(result)}))
  }else if(type==='overtime'){
   if(result){
-   show(entry=tr('paidOvertime',{name:name(s.crew.find(w=>w.id===id)),...shiftText(i)}))
+   show(entry=logLine('overtimeLog',{name:name(s.crew.find(w=>w.id===id)),effect:shiftDescription(overtimeInfo(s,id),true)}))
   }else show(tr('passExpired'))
  }else if(type==='coin'||type==='bolt'){
   if(result){
@@ -605,6 +804,17 @@ engine.onmessage=({data})=>{
    show(entry=tr(type+'Found',{sum:money(result),n:result,note:pickupNote(type)}))
    particles.push({x:data.event.x,y:data.event.y+42,t:performance.now(),label:'+'+compact(result),color:coin?'#ffdb68':'#8df5ff'})
   }else show(tr('full'))
+ }else if(type==='tapMachine'){
+  if(result){
+   const [, ,x,y]=modules[i],t=performance.now()
+   if(result.ok){activity[i]=t+650;play('device')}
+   else{
+    play('denied')
+    rejectedUntil[i]=t+180
+   }
+   particles=particles.filter(p=>p.machine!==i)
+   if(result.key!=='tapWait')particles.push({machine:i,x,y:y-34,t,label:tr(result.key,{n:result.n}),color:result.ok?'#94ffcf':'#ffce85'})
+  }
  }else if(type==='hit'||type==='auto'){
   if(result){
    flash=performance.now()
@@ -616,35 +826,35 @@ engine.onmessage=({data})=>{
     recent.cash+=earned
     recent.label='+🪙'+compact(recent.cash)
    }else particles.push({t:performance.now(),x:600,y:s.crew.some(w=>w.job===ARTIFACT&&w.slot>=6&&w.slot<8)?350:294,cash:earned,label:'+🪙'+compact(earned)})
-  }else if(s.energy>=m.max&&!wasFull)show(entry=tr(!s.started?'firstSale':m.auto?'overflowReady':'full'))
+  }else if(s.energy>=m.max&&!wasFull)show(entry=logLine(!s.started?'firstSale':m.auto?'overflowReady':'full'))
  }else if(!['init','resume','handover','view','lift','walk','return','arrive','exit','reserve'].includes(type)){
   if(result){
    play(type==='sell'?'sell':'device')
    if(type==='sell'||type==='split'){
     const firstTraining=s.crew.length===1&&s.crew[0].job===ARTIFACT&&s.crew[0].level===1&&s.money>=tuition(1,s,s.crew[0])
-    entry=tr('sold',{sum:money(result)})
+    entry=logLine('sold',{sum:money(result)})
     show(firstTraining?tr('trainingChoice',{sum:money(tuition(1,s,s.crew[0])),rate:trainingEffect.cube}):entry)
    }
-   if(type==='buy'){entry=tr('logBuy',{module:tr(modules[i][0])});show(tr('need'));focus=-1}
-   if(type==='hire'){expanded.roster=true;entry=tr('logHire',{name:name(s.crew[0])});selected=s.crew[0].id;list.scrollTop=0;show(tr('hired'))}
+   if(type==='buy'){entry=logLine('logBuy',{module:tr(modules[i][0])});show(tr('need'));focus=-1}
+   if(type==='hire'){expanded.roster=true;entry=logLine('logHire',{name:name(s.crew[0])});selected=-1;list.scrollTop=0;show(tr('hired'))}
    if(type==='assign'){
     if(i===ARTIFACT)landings.set(id,performance.now())
     else landings.delete(id)
     runs.delete(id)
     if(i===-1)expanded.roster=true
     const worker=name(s.crew.find(w=>w.id===id))
-    entry=i===-1?tr('logReserve',{name:worker}):tr('logAssign',{name:worker,module:tr(i===ARTIFACT?'artifact':modules[i][0])})
-    selected=i===-1?id:-1;focus=-1;list.scrollTop=0;show(i===-1?tr('idle'):tr('assigned'))
+    entry=i===-1?logLine('logReserve',{name:worker}):logLine('logAssign',{name:worker,module:tr(i===ARTIFACT?'artifact':modules[i][0])})
+    selected=-1;focus=-1;list.scrollTop=0;show(i===-1?tr('idle'):tr('assigned'))
    }
-   if(type==='trainAll')show(entry=tr(i===null?'trainedRoom':'trainedTeam',{...result,sum:money(result.cost)}))
-   if(type==='pause')show(entry=tr(s.paused[i]?'pauseLog':'resumeLog',{module:tr(modules[i][0])}))
-   if(type==='upgrade'&&i===ARTIFACT)show(entry=tr('logLevel',{name:tr('artifact'),n:s.artifactLevel}))
+   if(type==='trainAll')show(entry=logLine(i===null?'trainedRoom':'trainedTeam',{...result,sum:money(result.cost)}))
+   if(type==='pause')show(entry=logLine(s.paused[i]?'pauseLog':'resumeLog',{module:tr(modules[i][0])}))
+   if(type==='upgrade'&&i===ARTIFACT)show(entry=logLine('logLevel',{name:tr('artifact'),n:s.artifactLevel}))
    else if(type==='train'||type==='upgrade'){
     const w=type==='train'&&s.crew.find(w=>w.id===id)
-    entry=tr('logLevel',w?{name:name(w),n:rank(w)}:{name:tr(modules[i][0]),n:s.levels[i]})
+    entry=logLine('logLevel',w?{name:name(w),n:rank(w)}:{name:tr(modules[i][0]),n:s.levels[i]})
     show(tr('upgraded'))
    }
-  }else if(type!=='ability')show(entry=tr('denied'))
+  }else if(type!=='ability')show(entry=logLine('denied'))
  }
  if(!s.started)show(tr({fill:'welcome',sell:'firstSale',hire:'firstHire',place:'firstPlace'}[current]))
  if(previous==='place'&&s.started)show(tr('firstDone'))
@@ -661,6 +871,7 @@ engine.onmessage=({data})=>{
  }
  if(hadFan!==s.model.fan||previous!==current||!['hit','auto','lift'].includes(type))panel()
  refresh()
+ if(type==='auto')window.shiftStartup?.('tick')
 }
 function updateBattery(){
  const charge=compact(s.energy)+' / '+compact(m.max)
@@ -673,16 +884,20 @@ function updateBattery(){
 }
 let displayedOutput=0
 function updateResources(summary){
+ dashboard.updatePay(s)
  const output=s.overview?summary.output:production(m)
  displayedOutput=output
- if(s.overview)facilityView.update(s,output)
+ if(s.overview){
+  facilityView.update(s,output)
+  dashboard.facilityRates(summary)
+ }
  else updateBattery()
  const rateLabel=tr('energyRate',{n:output<1000?number(Math.floor(output*100)/100):compact(output)})
  if($('rate').textContent!==rateLabel)$('rate').textContent=rateLabel
  coins($('cash'),money(s.money),true)
  return output
 }
-engine.postMessage({type:'init',save,hidden:document.hidden})
+startEngine(save)
 function button(parent,text,fn,cls='',cost=0){
  const el=document.createElement('button')
  el.className=cls;el.innerHTML=coinHTML(text);el.onclick=fn;el.dataset.cost=cost
@@ -726,6 +941,7 @@ $('handover').onclick=()=>{
 }
 function updateView(){
  $('commissioned')?.remove()
+ sound.setRoom(s.overview?'map':'artifact')
  headerSell.hidden=!!s.overview
  if(!s.handedOver)return
  report.close()
@@ -736,7 +952,6 @@ function updateView(){
  facilityView.open(!!s.overview)
  $('powerBlock').classList.toggle('facilityPower',!!s.overview)
  if(s.overview){
-  sound.silence()
   pass.hidden=true
   particles=[]
   pickup.hidden=true
@@ -795,6 +1010,39 @@ function upgradeButton(parent,title,n,cost,action,worker=false){
  b.setAttribute('aria-label',title+' · '+caption+' · '+money(cost))
  return b
 }
+let upgradeWithStaff=false
+function priceStationButton(b){
+ const i=Number(b.dataset.upgrade)
+ const {target,cost,training}=upgradePlan(s,i,upgradeWithStaff)
+ const title=tr(i===ARTIFACT?'artifact':modules[i][0])
+ b.dataset.cost=cost
+ b.dataset.target=target
+ b.classList.toggle('withStaff',upgradeWithStaff)
+ b.disabled=!Number.isFinite(cost)||s.money<cost
+ b.querySelector('.nextLevel').lastChild.textContent=number(target)
+ b.querySelector('.coinAmount').lastChild.textContent=compact(cost)
+ b.setAttribute('aria-label',title+' · '+tr(training?'upgradeTeam':'quickUpgrade',{next:target})+' · '+money(cost))
+}
+function stationUpgrade(parent,i){
+ const b=upgradeButton(parent,'',0,0,()=>{
+  engine.postMessage({type:'upgrade',i,train:upgradeWithStaff,target:+b.dataset.target,quote:+b.dataset.cost})
+ })
+ b.dataset.upgrade=i
+ priceStationButton(b)
+ return b
+}
+function setUpgradeMode(on){
+ if(upgradeWithStaff===on)return
+ upgradeWithStaff=on
+ const buttons=document.querySelectorAll('button[data-upgrade]')
+ buttons.forEach(priceStationButton)
+ buttons.forEach(fitDigits)
+ dashboard.refreshUpgradeTip()
+}
+window.addEventListener('keydown',e=>{if(e.key==='Shift')setUpgradeMode(true)})
+window.addEventListener('keyup',e=>{if(e.key==='Shift')setUpgradeMode(e.shiftKey)})
+window.addEventListener('blur',()=>setUpgradeMode(false))
+document.addEventListener('visibilitychange',()=>{if(document.hidden)setUpgradeMode(false)})
 function levelPlate(n){
  const plate=document.createElement('canvas'),img=badge(n)
  plate.width=img.width;plate.height=img.height
@@ -804,16 +1052,15 @@ function levelPlate(n){
  plate.getContext('2d').drawImage(img,0,0)
  return plate
 }
-function upgradeRow(parent,title,n,cost,action,worker=false){
+function upgradeRow(parent,title,n){
  const row=document.createElement('div')
  row.className='upgradeRow'
  const icon=document.createElement('canvas'),label=document.createElement('span')
  icon.width=icon.height=72
  label.textContent=title
  row.append(levelPlate(n),icon,label)
- const b=upgradeButton(row,title,n,cost,action,worker)
  parent.append(row)
- return [icon.getContext('2d'),b]
+ return [icon.getContext('2d'),row]
 }
 function trainingButton(parent,i){
  const {cost,count,plans}=trainingPlan(s,i)
@@ -828,20 +1075,31 @@ function upgrades(){
  for(const i of [ARTIFACT,...modules.keys()]){
   const artifact=i===ARTIFACT,n=artifact?s.artifactLevel??1:s.levels[i]
   if(!n)continue
-  const cost=artifact?artifactPrice(n):upgradePrice(s,i)
-  const [g,b]=upgradeRow(machines,tr(artifact?'artifact':modules[i][0]),n,cost,()=>send('upgrade',i))
-  b.dataset.upgrade=i
+  const [g,row]=upgradeRow(machines,tr(artifact?'artifact':modules[i][0]),n)
+  stationUpgrade(row,i)
   machineIcon(g,i,n)
  }
  const crew=category('training',tr('staff'))
- trainingButton(crew,null)
- const mode=button(crew,tr(courses?'courseMode':'singleMode'),()=>{courses=!courses;panel()},'')
+ const tools=document.createElement('div')
+ tools.className='trainingTools'
+ crew.append(tools)
+ trainingButton(tools,null)
+ const icon=courses
+  ?'<path d="M2 5Q7 3 12 6Q17 3 22 5V19Q17 17 12 20Q7 17 2 19ZM12 6V20"/>'
+  :'<path d="M3 12H13M8 7V17M16 9L19 6V18M16 18H22"/>'
+ const mode=button(tools,'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round">'+icon+'</svg>',()=>{
+  courses=!courses
+  panel()
+  $('courseMode').focus({preventScroll:true})
+ })
  mode.id='courseMode'
+ mode.setAttribute('aria-label',tr(courses?'courseMode':'singleMode'))
  mode.setAttribute('aria-pressed',String(courses))
  for(const w of s.crew){
   if(w.exiting)continue
   const plan=courses&&courseQuote(s,w)
-  const [g,b]=upgradeRow(crew,name(w),rank(w),plan?plan.cost:tuition(w.level,s,w),()=>{
+  const [g,row]=upgradeRow(crew,name(w),rank(w))
+  const b=upgradeButton(row,name(w),rank(w),plan?plan.cost:tuition(w.level,s,w),()=>{
    if(plan)engine.postMessage({type:'train',i:'course',id:w.id,target:plan.target,quote:plan.cost})
    else send('train',null,w.id)
   },true)
@@ -858,6 +1116,7 @@ function upgrades(){
 function panel(){
  if(!s)return
  const scroll=list.scrollTop
+ const expandedPreview=$('clearance')?.open?Number($('clearance').dataset.next):null
  $('staff').disabled=!s.started&&s.money===0&&!s.crew.length
  $('actions').disabled=!s.started&&activeTab==='staff'
  $('upgrades').disabled=!s.started
@@ -886,17 +1145,15 @@ function panel(){
    machineIcon(b.firstChild.getContext('2d'),i,1)
   })
   const next=clearance(s)
-  if(next)list.insertAdjacentHTML('beforeend','<small id="clearance">'+next+'</small>')
+  if(next!==undefined)list.append(clearanceCard(s,next,machineIcon,next===expandedPreview))
  }else{
   const full=reserveFull(s)
   if(!s.started)expanded.roster=true
-  category('roster',tr('reserve',{n:reserveCount(s),max:reserveLimit}))
+  const roster=category('roster',tr('reserve',{n:reserveCount(s),max:reserveLimit}))
+  reserveLounge(roster,s.crew.filter(w=>w.job<0&&!w.exiting))
   const assigned=s.crew.filter(w=>w.job>=0)
   if(s.started)category('duty',tr('onDuty')+' · '+assigned.length)
-  for(const w of s.crew){
-   if(w.exiting)continue
-   workerCard($(w.job<0?'roster':'duty'),w)
-  }
+  for(const w of assigned)if(!w.exiting)workerCard($('duty'),w)
   list.insertAdjacentHTML('beforeend','<small>'+tr(full?'reserveFull':s.started?'hint':s.crew.length?'firstPlace':'firstHire')+'</small>')
   if(s.started||!s.crew.length){
    const recruit=button(list,full?tr('reserveFullLabel'):tr('hire',{sum:money(hire(s))}),()=>send('hire'),'gold',hire(s))
@@ -908,41 +1165,73 @@ function panel(){
  list.scrollTop=scroll
  popup();refresh()
 }
+function reserveLounge(parent,people){
+ for(let start=0;start<Math.max(1,people.length);start+=3){
+  const bench=document.createElement('div')
+  bench.className='bench'
+  parent.append(bench)
+  for(const w of people.slice(start,start+3)){
+   const seat=button(bench,'',()=>{
+    selected=selected===w.id?-1:w.id
+    panel()
+   })
+   seat.dataset.worker=w.id
+   seat.setAttribute('aria-label',tr('workerHeading',{name:name(w),n:w.level}))
+   seat.setAttribute('aria-pressed',String(selected===w.id))
+   const figure=document.createElement('canvas')
+   figure.width=figure.height=100
+   const g=figure.getContext('2d')
+   // Keep the original face and headgear. Bend the lower legs over the seat edge.
+   const paint=()=>{
+    const frame=workers[w.sprite][4]
+    g.drawImage(frame,0,0,frame.width,frame.height*.76,0,4,100,76)
+    g.drawImage(frame,0,frame.height*.75,frame.width,frame.height*.25,9,78,100,22)
+    if(w.level>1)drawHat(g,w.sprite,4,tier(w.level)-2,50,54,100)
+   }
+   if(workers[w.sprite])paint()
+   else{
+    person(g,w,4,50,54,100)
+    loadingCrew[w.sprite].then(frames=>{if(frames){g.clearRect(0,0,100,100);paint()}})
+   }
+   seat.append(levelPlate(w.level),figure)
+  }
+ }
+ const trainee=people.find(w=>w.id===selected)
+ if(s.started&&trainee){
+  const row=document.createElement('div')
+  row.className='benchTraining'
+  row.textContent=name(trainee)
+  training(row,trainee)
+  parent.after(row)
+ }
+}
 function workerCard(parent,w,local=false){
  const card=document.createElement('div')
  card.className='workerCard'
  parent.append(card)
  const b=button(card,'<canvas width="66" height="66"></canvas>',e=>{
-  if(w.job>=0){
-   // Pointer activation is handled on release. Keep keyboard activation too.
-   if(e.detail===0)controls[w.job].click()
-   return
-  }
-  selected=w.id
-  panel()
- },selected===w.id?'active':'')
- const displayLevel=workerRank(w,m.aura)
+  // Pointer activation is handled on release. Keep keyboard activation too.
+  if(e.detail===0)openPersonnel(w.job,w.id)
+ })
+ const displayLevel=workerRank(w,m.aura,m.mentees)
  const rank=levelPlate(displayLevel)
  b.dataset.worker=w.id
  person(b.firstChild.getContext('2d'),w,4,33,36,60)
- if(w.job<0)b.append(name(w),rank)
+ const label=document.createElement('span')
+ label.textContent=name(w)
+ const parts=[]
+ if(!local)parts.push(tr(w.job===ARTIFACT?'artifact':modules[w.job][0]))
  else{
-  const label=document.createElement('span')
-  label.textContent=name(w)
-  const parts=[]
-  if(!local)parts.push(tr(w.job===ARTIFACT?'artifact':modules[w.job][0]))
-  else{
-   if(displayLevel>w.level)parts.push(tr('rankSplit',{base:w.level,aura:m.aura}))
-   if(w.job===ARTIFACT)parts.push(tr('rate',{n:m.speeds[w.id]??0}))
-  }
-  if(parts.length){
-   const detail=document.createElement('small')
-   detail.textContent=parts.join(' · ')
-   label.append(detail)
-  }
-  b.prepend(rank)
-  b.append(label)
+  if(displayLevel>w.level)parts.push(tr('rankSplit',{base:w.level,aura:displayLevel-w.level}))
+  if(w.job===ARTIFACT)parts.push(tr('rate',{n:m.speeds[w.id]??0}))
  }
+ if(parts.length){
+  const detail=document.createElement('small')
+  detail.textContent=parts.join(' · ')
+  label.append(detail)
+ }
+ b.prepend(rank)
+ b.append(label)
  if(s.started)training(card,w)
  if(local){
   const back=button(card,'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M10 3 2 10l8 7v-5h5a4 4 0 0 1 4 4v4h3v-4a7 7 0 0 0-7-7h-5Z"/></svg>',()=>send('assign',-1,w.id))
@@ -977,7 +1266,11 @@ function positionPopup(gear,nav){
  pop.style.maxHeight=Math.min(410,height-top-4)+'px'
 }
 let tabStation=-1,activePage=0
-function popup(){
+function openPersonnel(job,id){
+ focus=job
+ popup(id)
+}
+function popup(operatorId){
  controls.forEach((b,i)=>{
   b.hidden=!s.started||(i!==ARTIFACT&&!s.levels[i])
   b.setAttribute('aria-expanded',String(focus===i))
@@ -986,9 +1279,10 @@ function popup(){
  if(pop.hidden){tabStation=-1;return}
  const scroll=tabStation===focus?pop.querySelector('[role=tabpanel]:not([hidden])')?.scrollTop||0:0
  if(tabStation!==focus){activePage=0;tabStation=focus}
+ if(operatorId!==undefined)activePage=2
  const i=focus,artifact=i===ARTIFACT
  const title=artifact?'artifact':modules[i][0]
- const n=artifact?s.artifactLevel??1:s.levels[i],cost=artifact?artifactPrice(n):upgradePrice(s,i)
+ const n=artifact?s.artifactLevel??1:s.levels[i]
  const team=s.crew.filter(a=>a.job===i)
  pop.innerHTML='<div class="popupHead"><h4>'+tr(title)+' <span>· '+tr('lv',{n})+'</span></h4><button class="close">×</button></div>'
  const close=pop.querySelector('.close')
@@ -1019,7 +1313,7 @@ function popup(){
  const [machine,breakdown,crew]=pages
  if(!artifact){
   const working=m.levels[i]
-  machine.innerHTML='<small>'+tr('effective',{n:working,max:n})+' · '+(s.paused?.[i]?tr('paused'):team[0]?.running?tr('returning'):working?effect(i,working,true):tr('stopped'))+'</small>'
+  machine.innerHTML='<small>'+tr('effective',{n:working,max:n})+' · '+(s.paused?.[i]?tr('paused'):team[0]?.running?tr('returning'):working?effect(i,working,s.model.interval):tr('stopped'))+'</small>'
   if(i===RELAY){
    const next=nextRelay(working)
    machine.insertAdjacentHTML('beforeend','<small class="perk">'+tr('relayNext',{next,left:next-working})+'</small><progress max="'+next+'" value="'+working+'"></progress>')
@@ -1032,12 +1326,12 @@ function popup(){
   const toggle=button(actions,'<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="'+icon+'"/></svg>',()=>send('pause',i),paused?'mint':'')
   toggle.id='pause'
   toggle.setAttribute('aria-label',tr(paused?'unpause':'pause'))
-  upgradeButton(actions,tr(modules[i][0]),n,cost,()=>send('upgrade',i)).id='upgrade'
+  stationUpgrade(actions,i).id='upgrade'
   stationControls(machine,s,i,button,send)
  }else{
   machine.innerHTML='<small>'+tr('slotLegend')+'</small>'
   if(n>=maxSlots)machine.insertAdjacentHTML('beforeend','<small class="perk">'+tr('slotMax',{bonus:m.artifactBonus})+'</small>')
-  upgradeButton(machine,tr('artifact'),n,cost,()=>send('upgrade',i)).id='slot'
+  stationUpgrade(machine,i).id='slot'
  }
  breakdown.className='breakdown'
  const detail=document.createElement('small')
@@ -1048,10 +1342,26 @@ function popup(){
   const ai=machineAI(n)
   const hint=document.createElement('small')
   const skill=s.model.q[station[i]]
-  hint.textContent=tr('handoffInfo',{from:m.levels[i],to:ai,skill,bonus:Math.floor(m.bonus[i]*100)/100})
+  const comparison=tr('handoffInfo',{from:m.levels[i],to:ai,skill,bonus:Math.floor(m.bonus[i]*100)/100})
+  for(const text of comparison.split(' · ')){
+   const item=document.createElement('span')
+   item.textContent=text
+   hint.append(item)
+  }
   hint.className=ai>=skill?'tip-bonus':'tip-warning'
-  crew.append(hint)
-  const release=button(crew,tr('handoff'),()=>send('assign',-1,team[0].id),'mint')
+  const group=document.createElement('div')
+  group.className='handoffGroup'
+  group.append(hint)
+  crew.append(group)
+  const release=button(group,tr('handoff'),()=>{
+   const {id}=team[0]
+   const {x,y}=people.find(p=>p.id===id)??workplace(i)
+   const time=performance.now()
+   runs.set(id,{x,y,time,landed:time,exit:true,viaDoor:true})
+   engine.postMessage({type:'exit',id,i,viaDoor:true,handoff:true})
+   focus=-1
+   panel()
+  })
   release.id='handoff'
   release.dataset.count=reserveFull(s)||team[0].running||team[0].held?'0':'1'
  }
@@ -1073,6 +1383,14 @@ function popup(){
  positionPopup(controls[i],nav)
  pages[activePage].scrollTop=scroll
  refresh()
+ if(operatorId!==undefined){
+  const row=crew.querySelector('[data-worker="'+operatorId+'"]')?.closest('.workerCard')
+  if(row){
+   const bounds=crew.getBoundingClientRect(),item=row.getBoundingClientRect()
+   if(item.top<bounds.top)crew.scrollTop+=item.top-bounds.top
+   else if(item.bottom>bounds.bottom)crew.scrollTop+=item.bottom-bounds.bottom
+  }
+ }
 }
 window.addEventListener('resize',()=>{if(s&&!document.hidden)popup()})
 for(const tab of tabs){
@@ -1098,6 +1416,8 @@ function target(e){
 function workerAt(e){
  const [x,y]=point(e)
  const r=e.pointerType==='touch'?54:32
+ const timer=people.find(p=>p.badgeX!=null&&Math.hypot((x-p.badgeX)*sx,(y-p.y)*sy)<=20*Math.min(badgeScale,1.46))
+ if(timer)return timer
  return people.filter(p=>Math.abs(x-p.x)<r&&Math.abs(y-p.y)<r+8)
   .sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]
 }
@@ -1114,17 +1434,52 @@ function inventionStory(i){
 function describe(i){
  return describeStation(s,m,i)
 }
+function shiftDescription(info,short=false){
+ const {job,remaining,before,after,factor}=info
+ const fmt=n=>number(Math.floor(n*100+1e-8)/100)
+ return tr((short?'passEffect':'shiftEffect')+job,{before:fmt(before),after:fmt(after),factor:fmt(factor),n:remaining})
+}
+function overtimeTip(w){
+ const info=overtimeInfo(s,w.id)
+ if(!info)return []
+ const title=tr('passTitle')+' · '+tr('rarity'+rarities[info.rarity].key)
+ return [line('bonus',title),line('person',shiftDescription(info)),tr('shiftHow'+info.job),line('warning',tr('shiftLost'))]
+}
+function stationShifts(i){
+ if(!s.model.crew.some(w=>w.remaining))return []
+ return s.crew.filter(w=>w.job===i&&workingAt(w,i)).flatMap(w=>{
+  const rows=overtimeTip(w)
+  return rows.length?[line('person',name(w)),...rows]:[]
+ })
+}
 function stationInfo(i,compactTeam=false){
  const [title,...detail]=describe(i,compactTeam)
- return [title,{slots:staffing(s,i)},...detail,tr(i===ARTIFACT?'artifactTip':modules[i][0]+'Tip'),inventionStory(i)]
+ const n=i===6?Math.floor(s.model.extra):i===5?(s.model.q[3]>=5?8:3):m.levels[i]
+ const click=i!==ARTIFACT&&!compactTeam&&m.levels[i]?line('bonus',tr('tap'+i,{n})):null
+ const cooldown=i!==ARTIFACT&&tapCooldown(s.model,i)
+ const wait=cooldown&&line('warning',tr('tapCooldown',{left:(cooldown.left/10).toFixed(1),total:(cooldown.total/10).toFixed(1)}))
+ return [title,{slots:staffing(s,i)},wait,click,...stationShifts(i),...detail,tr(i===ARTIFACT?'artifactTip':modules[i][0]+'Tip'),inventionStory(i)]
 }
 function explain(el){
- if(el.closest('#courseMode'))return tr('courseTip')
+ if(el.closest('#courseMode'))return [line('title',tr(courses?'courseMode':'singleMode')),tr('courseTip')]
  if(el===pass)return tr('passTip')
- if(el.closest('#handoff'))return tr(reserveFull(s)?'reserveFull':'handoffTip')
+ if(focus>=0&&el.closest('#handoff')){
+  const ai=machineAI(s.levels[focus]),from=m.levels[focus]
+  const after=stats({...s,crew:s.crew.filter(w=>w.job!==focus)})
+  return [line('title',tr(modules[focus][0])),tr('handoffTip'),
+   line(ai<from?'warning':'base',tr('workingStage')+' '+from+' → '+ai),
+   focus===1?change(tr('storageLabel'),number(Math.floor(m.max))+' E',number(Math.floor(after.max))+' E'):change(tr('performance'),effect(focus,from),effect(focus,ai)),
+   line('warning',tr('bonusLocal')+' +'+number(Math.floor(m.bonus[focus]*100)/100)+'% → 0%'),
+   tr('handoffReturn'),reserveFull(s)?line('warning',tr('reserveFull')):null]
+ }
+ const mentor=el.closest('[data-mentor]')
+ if(mentor)return mentorTip(s,m,Number(mentor.dataset.mentor))
+ const toggle=el.closest('[data-ability][aria-pressed]')
+ if(toggle)return [line('title',toggle.textContent),tr(toggle.dataset.ability+'Toggle')]
  if(focus>=0&&el.closest('[data-ability]'))return tr(modules[focus][0]+'Tip')
- if(el.closest('#clearance'))return tr('baseTip')
- if(el.closest('#statistics'))return tr('statsTip')
+ const preview=el.closest('#clearance')
+ if(preview)return preview.open?'':clearanceTip(s,Number(preview.dataset.next))
+ if(el.closest('#statistics'))return tr(s.overview?'facilityStatsTip':'statsTip')
  if(el.closest('#sitePlan'))return facilityView.explain(el)
  if(el.closest('#facilityMap,#labDoor'))return [line('title',tr('mapButton')),tr(s.overview?'enterTip':'mapTip')]
  if(el===pickup)return tr(pickup.dataset.kind+'Tip',{n:amount(m.nominal,pickup.share),sum:money(amount(m.nominal,pickup.share))})
@@ -1138,11 +1493,13 @@ function explain(el){
  const upgradeTip=line('title',b?.getAttribute('aria-label'))
  const late=n=>n>=10&&tr('latePrice',{factor:lateGrowth})
  const artifactLevel=s.artifactLevel??1
- const artifactUpgrade=()=>[upgradeTip,tr('artifactTip'),artifactLevel<maxSlots?
+ const plan=b?.dataset.upgrade!==undefined?upgradePlan(s,+b.dataset.upgrade,upgradeWithStaff):null
+ const trainingTip=plan?.training?line('person',tr('upgradeTeamCost',{hardware:money(plan.hardware),count:plan.training.workers.length,sum:money(plan.training.cost)})):tr('shiftUpgradeTip')
+ const artifactUpgrade=()=>[upgradeTip,trainingTip,tr('artifactTip'),artifactLevel<maxSlots?
   change(tr('slotCount'),artifactLevel,artifactLevel+1):
   change(tr('staffSpeed'),'+'+m.artifactBonus+'%','+'+artifactSpeed(artifactLevel+1)+'%'),late(artifactLevel),priceTip]
  const priceTip=Number(b?.dataset.cost)>s.money?line('warning',tr('shortTip',{sum:money(b.dataset.cost-s.money)})):null
- const workerTip=w=>[line('person',tr('workerHeading',{name:name(w),n:rank(w)})),line('story',story(w)),tr(w.job<0?'freeTip':reserveFull(s)?'fullWorkerTip':b?.dataset.worker!==undefined?'panelWorkerTip':'workerTip'),
+ const workerTip=w=>[line('person',tr('workerHeading',{name:name(w),n:rank(w)})),...(w.job>=0&&w.job!==RELAY&&m.mentees.includes(w.id)?[line('bonus',tr('mentorPersonal'))]:[]),line('price',tr('wagePersonal',{n:salary(w.level)})),...overtimeTip(w),line('story',story(w)),tr(w.job<0?'freeTip':reserveFull(s)?'fullWorkerTip':b?.dataset.worker!==undefined?'panelWorkerTip':'workerTip'),
   canTrainNow(w)&&line('bonus',tr('readyTraining',{sum:money(tuition(w.level,s,w))}))]
  if(el===room){
   if(p)return workerTip(s.crew.find(w=>w.id===p.id))
@@ -1162,21 +1519,28 @@ function explain(el){
   const w=s.crew.find(w=>w.id===+b.dataset.train)
   const n=Number(b.dataset.course)||w.level+1
   const next=rank(w)+n-w.level
-  const rows=[upgradeTip,change(tr('baseRank'),w.level,n)]
-  if(b.dataset.course)rows.push(tr('courseTip'))
+  const rows=[upgradeTip,...overtimeTip(w),change(tr('baseRank'),w.level,n),change(tr('wageRate'),salary(w.level),salary(n))]
   if(rank(w)!==w.level)rows.push(change(tr('rankNow'),rank(w),next))
-  if(w.job===ARTIFACT){
-   const after=stats({...s,crew:s.crew.map(a=>a===w?{...w,level:n}:a)})
-   rows.push(tr('artifactTip'),change(tr('workRate'),number(m.speeds[w.id]??0),number(after.speeds[w.id]??0)))
-  }else if(w.job<0)rows.push(tr('spareTip'))
+  if(w.job<0)rows.push(tr('spareTip'))
   else{
-   rows.push(tr(modules[w.job][0]+'Tip'))
-   if(m.levels[w.job]){
-    const after=stats({...s,crew:s.crew.map(a=>a===w?{...w,level:n}:a)})
-    rows.push(...compareModule(w.job,m,after),change(tr('bonusLocal'),number(m.bonus[w.job])+'%',number(after.bonus[w.job])+'%'))
-   }else rows.push(line('warning',tr(stationStatus(w.job))))
+   const i=w.job,mono=i===ARTIFACT
+   const level=mono?s.artifactLevel:s.levels[i]
+   rows.push(line('title',tr(mono?'artifact':modules[i][0])+' · '+tr('lv',{n:level})))
+   const after=stats({...s,crew:s.crew.map(a=>a===w?{...w,level:n}:a)})
+   if(mono){
+    rows.push(change(tr('workRate'),number(m.speeds[w.id]??0),number(after.speeds[w.id]??0)))
+   }else if(m.levels[i]){
+    const from=m.levels[i],to=after.levels[i]
+    if(from!==to)rows.push(...compareModule(i,m,after))
+    const bonus=n=>number(Math.floor(n*100+1e-8)/100)+'%'
+    if(m.bonus[i]!==after.bonus[i])rows.push(change(tr('bonusLocal'),bonus(m.bonus[i]),bonus(after.bonus[i])))
+    if(i!==RELAY)for(const threshold of [3,5,7,10]){
+     if(from<threshold&&threshold<=to&&!(station[i]===9&&threshold===5))
+      rows.push(line('bonus',tr('mentorSkill'+station[i]+'_'+threshold)))
+    }
+   }else rows.push(line('warning',tr(stationStatus(i))))
   }
-  return [...rows,late(w.level),priceTip]
+  return [...rows,priceTip]
  }
  if(b?.dataset.release!==undefined)return tr(reserveFull(s)?'reserveFull':'releaseTip')
  if(b?.classList.contains('close'))return tr('closeTip')
@@ -1197,14 +1561,16 @@ function explain(el){
    if(i===ARTIFACT)return artifactUpgrade()
    const n=s.levels[i],levels=s.levels.slice()
    levels[i]++
-   const after=stats({...s,levels})
+   const crew=plan?.training?s.crew.map(w=>plan.training.workers.includes(w)?
+    {...w,level:w.level+plan.target-workerRank(w,plan.training.aura,plan.training.mentees)}:w):s.crew
+   const after=stats({...s,levels,crew})
    const ai=machineAI(n)
    const working=!ai&&machineAI(n+1)&&!m.levels[i]?[]:compareModule(i,m,after)
-   return [upgradeTip,tr(modules[i][0]+'Tip'),ai&&change(tr('aiLabel'),ai,machineAI(n+1)),...working,line('base',tr('atRated')),...compareModule(i,{levels:s.levels},{levels}),late(n),priceTip]
+   return [upgradeTip,trainingTip,...stationShifts(i),tr(modules[i][0]+'Tip'),ai&&change(tr('aiLabel'),ai,machineAI(n+1)),...working,line('base',tr('atRated')),...compareModule(i,{levels:s.levels},{levels}),late(n),priceTip]
   }
  }
  if(el.closest('strong,.meter'))return [line('title',number(s.energy)+' / '+number(m.max)),m.auto?tr('overflowTip',{n:m.fee}):tr('energyTip')]
- if(el.closest('#cash'))return [line('title',money(Math.floor(s.money))),tr('cashTip')]
+ if(el.closest('#cash'))return [line('title',money(Math.floor(s.money))),line('price',tr('wageTotal',{n:payroll(s.model)})),tr('cashTip')]
  if(el.closest('#rate'))return [line('title',tr('energyRate',{n:displayedOutput})),tr(s.overview?'facilityRateTip':'rateTip')]
  if(el.closest('#object'))return tr(s.overview?'siteTitle':'objectTip')
  if(el.closest('#message'))return tr(s.overview?'facilityLogTip':'messageTip')
@@ -1218,20 +1584,23 @@ function explain(el){
  return ''
 }
 function updateTip(t){
- if(down||drag||dashboard.dialog.open||report.open||menu.open||$('journal').open||!document.body.classList.contains('ready')){tip.hidden=true;tipTarget='';return}
+ if(chooser.open||down||drag||dashboard.dialog.open||report.open||menu.open||$('journal').open||!document.body.classList.contains('ready')){tip.hidden=true;tipTarget='';return}
  if(t-lastTip<75)return
  lastTip=t
  const el=document.elementFromPoint(pointer.x,pointer.y)
  if(!el){tip.hidden=true;return}
  roomWorker=el===room?workerAt({clientX:pointer.x,clientY:pointer.y})?.id:undefined
- const target=el===room?'room'+hover+'/'+roomWorker:el
+ // Currency updates replace inline icons. The owning control remains hovered.
+ const target=el===room?'room'+hover+'/'+roomWorker:el.closest('#cash,button')??el
  if(target!==tipTarget){tipTarget=target;tipStart=t;tip.hidden=true}
  if(t-tipStart<350)return
  const text=explain(el)
  tip.hidden=!text
  if(!text)return
  renderTip(tip,text)
- tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-8,pointer.x+24))+'px'
+ const card=el.closest('#clearance')?.getBoundingClientRect()
+ const left=card&&card.left>tip.offsetWidth+18?card.left-tip.offsetWidth-12:pointer.x+24
+ tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-8,left))+'px'
  tip.style.top=Math.max(5,pointer.y+tip.offsetHeight+62>innerHeight?pointer.y-tip.offsetHeight-14:pointer.y+49)+'px'
 }
 function stationStatus(i){
@@ -1247,10 +1616,12 @@ function liftWorker(){
  runs.delete(drag.id)
  landings.delete(drag.id)
  if(drag.origin>=0)send('lift',undefined,drag.id)
+ else $('roster')?.querySelector('[data-worker="'+drag.id+'"]')?.classList.add('lifted')
  cursor.classList.add('carrying')
  document.documentElement.classList.add('carryingWorker')
 }
 function releaseWorker(){
+ $('roster')?.querySelector('.lifted')?.classList.remove('lifted')
  sound.release()
  if(drag&&document.documentElement.hasPointerCapture(drag.pointerId))document.documentElement.releasePointerCapture(drag.pointerId)
  room.parentElement.classList.remove('dragging')
@@ -1348,7 +1719,7 @@ document.onpointerdown=e=>{
  if(Math.abs(x-600)<115&&Math.abs(y-390)<118)beginHold(e.pointerId)
  else{
   const i=target(e)
-  if([2,4,5].includes(i)&&m.levels[i])send('ability',i)
+  if(i>=0&&m.levels[i])send('tapMachine',i)
  }
 }
 document.onpointerup=e=>{
@@ -1359,7 +1730,7 @@ document.onpointerup=e=>{
   const {id,origin,lifted}=drag
   const el=document.elementFromPoint(pointer.x,pointer.y)
   if(!lifted){
-   if(origin>=0)controls[origin].click()
+   if(origin>=0)openPersonnel(origin,id)
   }else if(hover===origin&&origin>=0){
    send('return',undefined,id)
   }else if(hover>=0&&hasVacancy(s,hover,id)){
@@ -1394,7 +1765,7 @@ document.onlostpointercapture=e=>{
  if(e.target===document.documentElement&&drag?.pointerId===e.pointerId)cancel()
 }
 document.onpointercancel=window.onblur=cancel
-let waitingForResume=document.hidden
+
 document.addEventListener('visibilitychange',()=>{
  const hidden=document.hidden,arrivals=[]
  waitingForResume=true
@@ -1428,9 +1799,20 @@ document.onkeydown=e=>{
 }
 document.addEventListener('keyup',e=>{if(e.code==='Space'&&holdSource==='space')stopHold()})
 
-function sprite(img,x,y,size){
+function sprite(img,x,y,size,display){
  const height=size*img.height/img.width
- ctx.drawImage(img,Math.round(x-size/2),Math.round(y-size/2)+size-height,size,height)
+ const left=Math.round(x-size/2),top=Math.round(y-size/2)+size-height
+ ctx.drawImage(img,left,top,size,height)
+ if(display===8)bufferGauge(ctx,x,y,size,s.model.buf,s.model.limit,badgeScale)
+ if(display===2||display===4){
+  ctx.save()
+  ctx.translate(left,top)
+  ctx.scale(size/img.width,size/img.width)
+  const r=s.model
+  instrument(ctx,img,tier(s.levels[display]),display===2?r.heat:r.cells,
+   display===2?undefined:r.q[5]>=7?200:100,badgeScale>1)
+  ctx.restore()
+ }
 }
 function label(str,x,y,color='#fff'){
  anchor(x,y)
@@ -1514,8 +1896,8 @@ function drawDoor(t){
 let lastScene=-Infinity,handFrame=-1,handPosition=''
 const frames=frameLoop(draw)
 function overtimeBadge(x,y,worker){
- const {factor,duration}=shifts[worker.shift??0]
- const left=(worker.overtimeUntil-s.model.time)/duration
+ const {factor,rarity}=activeShift(worker)
+ const left=worker.remaining/shiftCount(worker.shiftJob,worker.shift,rarity)
  ctx.save()
  ctx.translate(x,y)
  const scale=Math.min(badgeScale,1.46)
@@ -1529,7 +1911,7 @@ function overtimeBadge(x,y,worker){
  ctx.beginPath()
  ctx.arc(0,0,16,0,Math.PI*2)
  ctx.stroke()
- ctx.strokeStyle=left>.25?'#ffdb68':'#ff9168'
+ ctx.strokeStyle=gradeColors[rarity]
  ctx.beginPath()
  ctx.arc(0,0,16,Math.PI*(1.5-2*left),Math.PI*1.5)
  ctx.stroke()
@@ -1542,7 +1924,7 @@ function overtimeBadge(x,y,worker){
 }
 function draw(t){
  drawCursor(t)
- if(dashboard.dialog.open&&!runs.size)return
+ if(dashboard.dialog.open&&!runs.size){tip.hidden=true;tipTarget='';return}
  const step=runs.size||drag||down?1000/30:s.overview?125:50
  if(t-lastScene<step-.5)return
  lastScene=t
@@ -1558,6 +1940,7 @@ function draw(t){
     send(run.exit?'reserve':'arrive',undefined,id)
    }
   }
+  window.shiftStartup?.('frame')
   return
  }
  updateLoot(t)
@@ -1624,17 +2007,12 @@ function draw(t){
   }
   if(previewStation===i)highlight(x,y-8,78)
   ctx.globalAlpha=on||previewStation===i?1:.78
-  sprite(machineFrame(i,level,t,working),x,y-5,116+tier(level)*1.4)
+  sprite(machineFrame(i,level,t,working),x,y-5,116+tier(level)*1.4,on?i:undefined)
   ctx.restore()
-  ranks.push([level,x,y+(30+tier(level)*.5)/sy,false,i])
+  const ai=on&&machineAI(level)&&!s.crew.some(w=>workingAt(w,i))?machineAI(level):0
+  ranks.push([level,x,y+(30+tier(level)*.5)/sy,false,i,ai])
   if(hover===i&&blocked)label(tr('noSlot'),x,y+88,'#ff9988')
   else if(!on)label(tr(stationStatus(i)),x,y+88,'#ffbc81')
-  else{
-   const ai=machineAI(level)
-   const reading=i===2?Math.floor(s.model.heat)+'%':i===4?Math.floor(s.model.cells)+'/'+(s.model.q[5]>=7?200:100):''
-   if(reading)label(reading,x,y-68,i===2?'#ffba80':'#9bfaff')
-   if(ai&&!s.crew.some(w=>workingAt(w,i)))label(tr('aiLabel')+' '+ai,x,y+86,'#9bfaff')
-  }
  })
  people=[]
  for(const w of s.crew){
@@ -1676,9 +2054,10 @@ function draw(t){
     send('arrive',undefined,w.id)
    }
   }
-  people.push({x:px,y:py,id:w.id})
-  const overtime=s.model.crew.find(a=>a.id===w.id&&a.overtimeUntil>s.model.time)
-  if(overtime)overtimeBadge(px-facing*51/sx,py,overtime)
+  const overtime=s.model.crew.find(a=>a.id===w.id&&a.remaining>0)
+  const badgeX=overtime?px-facing*51/sx:null
+  people.push({x:px,y:py,id:w.id,badgeX})
+  if(overtime)overtimeBadge(badgeX,py,overtime)
   ranks.push([rank(w),px,py-49/sy,belowStation(s,w,m.aura)?-facing:0])
   ctx.save();ctx.translate(px,py);ctx.scale(1/sx,1/sy)
   if(previewWorker===w.id){
@@ -1698,6 +2077,7 @@ function draw(t){
  ctx.globalAlpha=1
  // Foreground pass keeps wires, machine frames and floating income behind the digits.
  for(const rank of ranks)drawLevel(...rank)
+ window.shiftStartup?.('frame')
 }
 function drawCursor(t){
  const grip=drag?.lifted?Math.min(2,Math.floor((t-pressed)/60)):0

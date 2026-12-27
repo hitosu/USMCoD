@@ -41,17 +41,20 @@ export function renderTip(container,content){
    block.className='tip-line tip-change'
    const old=document.createElement('span'),next=document.createElement('span')
    old.className='tip-stat'
-   next.className=row.before===row.after?'tip-note':'tip-bonus'
+   next.className=row.before===row.after?'tip-note':row.loss?'tip-warning':'tip-bonus'
    old.textContent=row.before
    next.textContent=row.after
-   block.append(row.label+' ',old,' → ',next)
+   const pair=document.createElement('span')
+   pair.className='comparison'
+   pair.append(old,'\u00a0→\u00a0',next)
+   block.append(row.label+' ',pair)
    fragment.append(block)
    continue
   }
   const {role,text}=typeof row==='string'?line('note',row):row
   const block=document.createElement('span')
   block.className='tip-line tip-'+role
-  for(const {tone,value} of tokens(text,role)){
+  for(const {tone,value} of tokens(text.replaceAll(' → ','\u00a0→\u00a0'),role)){
    if(!tone&&!value.startsWith('🪙')){block.append(value);continue}
    const part=document.createElement('span')
    part.className='tip-'+tone

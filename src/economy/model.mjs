@@ -9,14 +9,46 @@ export const recoveryBonus=stage=>Math.min(3,stage*.3)
 export const capacitorYield=stage=>[0,2,4,6,7,10,11,15,17,20,24][stage]??24+2*(stage-10)
 // All timers here use tenths of a second. Overtime never counts toward clearance.
 export const passInterval=750,passLifetime=120
-export const shifts=[{factor:2,duration:200},{factor:3,duration:100},{factor:1.5,duration:400}]
-export const shiftSpeed=(w,time)=>w.speed*(time<w.overtimeUntil?shifts[w.shift??0].factor:1)
+export const shifts=[{factor:2},{factor:3},{factor:1.5}]
+const budgets={0:[40,30,60],5:[2,1,3],7:[8,6,12]}
+export const eligibleShift=(s,w)=>!!budgets[w.job]&&!!s.h[w.job]&&!(w.remaining>0)&&
+ (w.job!==7||s.interval>1)
+export const shiftCount=(job,slot,rarity)=>budgets[job]?.[slot]*rarities[rarity].count||0
+export const rarities=[
+ {key:'Common',chance:65,count:1,power:1},
+ {key:'Rare',chance:25,count:2,power:1},
+ {key:'Epic',chance:8,count:2,power:1.5},
+ {key:'Legendary',chance:2,count:3,power:2}
+]
+const variants=rarities.map(({power},rarity)=>shifts.map(({factor})=>({
+ rarity,factor:1+(factor-1)*power
+})))
+export const activeShift=w=>variants[w.rarity??0][w.shift??0]
+export function shiftOffer(s,slot){
+ // Mix each slot separately from the employee draw. Waiting and reloading keep the roll.
+ const serial=Math.floor(passAge(s)/passInterval)
+ let x=(s.passSeed??0)^Math.imul(serial,0x9e3779b9)^Math.imul(slot+1,0x85ebca6b)
+ x=Math.imul(x^(x>>>16),0x7feb352d)
+ x=Math.imul(x^(x>>>15),0x846ca68b)
+ let roll=((x^(x>>>16))>>>0)*100/4294967296
+ for(const [i,grade] of rarities.entries()){
+  if(roll<grade.chance)return variants[i][slot]
+  roll-=grade.chance
+ }
+}
+export const shiftSpeed=w=>w.speed*(w.remaining>0?activeShift(w).factor:1)
+export const shiftInterval=(ticks,factor)=>Math.max(1,Math.floor(ticks/factor))
+function spendCycle(worker,ticks){
+ if(!worker?.remaining)return ticks
+ worker.remaining--
+ return shiftInterval(ticks,activeShift(worker).factor)
+}
 export const passAge=s=>(s.pendingPass?.at??s.time)-(s.assignedAt??0)-(s.passDelay??0)
 export function passOffers(s){
  if(s.pendingPass)return s.pendingPass.ids.map(id=>s.crew.find(w=>w.id===id))
  const serial=Math.floor(passAge(s)/passInterval)
  // Draw without replacement. Reopening the same clock keeps the same draw.
- const pool=s.crew.filter(w=>w.job>=0&&s.h[w.job])
+ const pool=s.crew.filter(w=>eligibleShift(s,w))
  if(!pool.length)return []
  let seed=(s.passSeed??0)+Math.imul(serial,0x9e3779b9)
  return shifts.map((_,i)=>{
@@ -40,16 +72,27 @@ export function claimPass(s){
 export function redeemPass(s,w,slot=0){
  const age=passAge(s),serial=Math.floor(age/passInterval)
  if(serial<1||serial<=(s.lastPass??0)||age%passInterval>=passLifetime)return false
- if(!w||!Number.isInteger(slot)||passOffers(s)[slot]!==w)return false
+ if(!w||!eligibleShift(s,w)||!Number.isInteger(slot)||passOffers(s)[slot]!==w)return false
+ const offer=shiftOffer(s,slot)
  w.shift=slot
- w.overtimeUntil=s.time+shifts[slot].duration
+ w.rarity=offer.rarity
+ w.shiftJob=w.job
+ w.remaining=shiftCount(w.job,slot,offer.rarity)
+ finishPass(s,serial)
+ configure(s)
+ return true
+}
+export function skipPass(s){
+ if(!s.pendingPass)return false
+ finishPass(s,Math.floor(passAge(s)/passInterval))
+ return true
+}
+function finishPass(s,serial){
  if(s.pendingPass){
   s.passDelay=(s.passDelay??0)+s.time-s.pendingPass.at
   delete s.pendingPass
  }
  s.lastPass=serial
- configure(s)
- return true
 }
 export const capacity = [0,80,160,320,640,1200,2000,3200,5000,7500,10000]
 export const heatPerLevel=1
@@ -78,13 +121,33 @@ export function cost(s,prices,kind,id){
 export function fresh(){
  const s={h:[1,0,0,0,0,0,0,0,0,0],crew:[],time:0,cash:0,e:0,buf:0,excess:0,
   heat:0,hot:false,vent:0,immune:0,cold:0,lock:0,fan:false,manualLoad:0,thermalLoad:0,
-  end:0,ready:0,fires:0,cells:0,used:false,cap:false,below:0,grace:20,
+  end:0,ready:0,pulseStarted:0,fires:0,cells:0,used:false,cap:false,below:0,grace:20,
   contract:0,stamp:0,bulk:0,control:0,peak:0,eligible:true,bridge:true,protect:true,
-  split:false,precharge:false,pipe:false,mentor:[5,6],made:0,sold:0,waste:0}
+  payrollMs:0,precharge:false,pipe:false,mentees:[],made:0,sold:0,waste:0}
  configure(s)
  return s
 }
+export const paydayMs=60000
+export const salary=rank=>3*rank
+export const payroll=r=>r.crew.reduce((total,w)=>total+salary(w.rank),0)
+export function payStaff(r){
+ const due=payroll(r),paid=Math.min(due,Math.max(0,Math.floor(r.cash)))
+ r.cash-=paid
+ return {due,paid}
+}
 export function person(job,rank=1){return {job,rank,phase:0,fifth:0}}
+export const skillRanks=[3,5,7,10]
+export const mentorSlots=level=>level>=10?2:level>=5?1:0
+export function mentorTargets(r,id){
+ const selected=mentoredIds(r)
+ if(selected.includes(id))return r.mentees.filter(other=>other!==id)
+ if(selected.length>=mentorSlots(r.stage[8]))return null
+ return [...selected,id]
+}
+export function mentoredIds(r,level=r.stage[8]){
+ return r.mentees.slice(0,mentorSlots(level))
+}
+export const operatorBonus=n=>n?Math.min(.1,.01+.04*(n-1)/9):0
 export function configure(s){
  const h=s.h
  const aiRank=h.map(machineAI),p=h.map(()=>0)
@@ -92,23 +155,27 @@ export function configure(s){
  for(const w of s.crew)if(w.job>0)p[w.job]=w.rank
  const signal=h[8]&&Math.max(p[8],aiRank[8])?1+Math.floor(Math.min(h[8],Math.max(p[8],aiRank[8]))/10):0
  s.signal=signal
- for(let i=1;i<h.length;i++)if(i!==8&&p[i])p[i]+=signal
+ const relay=Math.min(h[8],Math.max(p[8],aiRank[8]))
+ const selected=mentoredIds(s,relay)
+ for(const w of s.crew){
+  w.effective=w.rank+(w.job>=0&&w.job!==8?signal+Number(selected.includes(w.id)):0)
+  if(w.job>0)p[w.job]=w.effective
+ }
  const v=s.stage=h.map((n,i)=>Math.min(n,Math.max(p[i],aiRank[i])))
  const q=s.q=v.slice()
- // Personal knowledge travels. Physical mentoring channels belong to the Relay.
- const channels=v[8]>=10?2:v[8]>=5?1:0
- for(const i of new Set(s.mentor.slice(0,channels))){
-  if(i>0&&i!==8&&p[i]&&h[i]>p[i]&&[3,5,7,10].includes(p[i]+1))q[i]=Math.max(q[i],p[i]+1)
+ const b=s.b=p.map(operatorBonus)
+ s.controller=s.resonator=null
+ for(const w of s.crew)if(w.remaining){
+  if(w.job>=0&&w.job!==w.shiftJob)w.remaining=0
+  else if(w.job===7)s.controller=w
+  else if(w.job===5)s.resonator=w
  }
- const b=s.b=p.map(n=>n?Math.min(.1,.01+.04*(n-1)/9):0)
- const boosted=s.crew.find(w=>w.overtimeUntil>s.time)
- s.shiftEnd=boosted?.overtimeUntil??0
  const team=s.team=s.crew.filter(w=>w.job===0)
- const lead=team.reduce((best,w)=>w.rank+signal>=10&&(!best||w.rank>best.rank)?w:best,null)
+ const lead=team.reduce((best,w)=>w.effective>=10&&(!best||w.effective>best.effective)?w:best,null)
  let rate=0,insulatedRate=0
  const speeds=[]
  for(const w of team){
-  const r=w.rank+signal
+  const r=w.effective
   w.speed=Math.round((1+.3*(r-1))*(r>=3&&team.length>1?1.1:1)*(lead&&lead!==w?1.1:1)*(1+.05*Math.max(0,h[0]-10))*1e6)
   w.double=r>=5
   const speed=w.speed/1e6*(w.double?1.2:1)
@@ -121,15 +188,13 @@ export function configure(s){
  s.amp=v[2]
  s.derate=q[2]>=5?.75:.5
  s.chill=q[2]>=10?1.2:q[2]>=7?1.1:1
- const normalExtra=capacitorYield(v[6])*(1+b[6])
- if(boosted?.job>0)b[boosted.job]*=shifts[boosted.shift??0].factor
  s.extra=capacitorYield(v[6])*(1+b[6])
  s.manualLoad??=0
  s.thermalLoad??=0
  // The automatic heat budget belongs to the machine, not each operator.
  s.autoHeat=rate?s.amp*heatPerLevel:0
  s.resistance=(1-(rate ? .5*insulatedRate/rate : 0))*(1-b[2])*(1-b[4])
- s.base=rate*(1+normalExtra+s.amp*(s.autoHeat>s.cool?s.derate:s.chill))
+ s.base=rate*(1+s.extra+s.amp*(s.autoHeat>s.cool?s.derate:s.chill))
  s.peak=Math.max(s.peak,s.base)
  const normal=capacity[Math.min(v[1],10)]*1.2**Math.max(0,v[1]-10)
  // Each battery stage covers one operator. Buying an empty slot or adding a
@@ -172,8 +237,15 @@ export function deposit(s,value){
  s.buf+=into;value-=into
  if(value<=0)return
  if(!s.net){s.waste+=value;return}
- if(s.q[3]>=7&&s.time>=s.stamp){s.contract=s.time+80;s.stamp=s.time+300}
- s.cash+=value*s.net*(s.time<s.contract&&s.q[3]>=5?1.1:1)
+ // Start the contract on actual surplus, never on energy still going into storage.
+ if(s.time>=s.stamp&&s.q[3]>=5){
+  const sync=s.q[7]>=5&&s.q[5]&&!s.holdFire
+  const imminent=sync&&s.time>=s.end&&s.cells>=100&&s.ready>s.time&&s.ready-s.time<=30
+  if(s.q[7]>=5&&s.time<s.end||s.q[3]>=7&&!imminent){
+   s.contract=s.time+80;s.stamp=s.time+300
+  }
+ }
+ s.cash+=value*s.net*(s.time<s.contract?1.1:1)
  s.sold+=value
  if(s.q[3]>=3){
   s.bulk+=value
@@ -216,25 +288,37 @@ export function ventClick(s){
 export function tick(s,clicks=0,manual=false,demand=0,gift=0){
  const t=s.time++,q=s.q
  const check=q[7]&&t>=s.control
- if(check)s.control=t+s.interval
- const fire=q[5]&&s.cells>=100&&t>=s.ready&&(manual||s.fireNow||q[5]>=5&&!s.holdFire||check&&!s.holdFire&&(!q[6]||s.cap||t>=s.ready+100))
+ if(check)s.control=t+spendCycle(s.controller,s.interval)
+ const charged=q[5]&&s.cells>=100&&t>=s.ready
+ // Respect manual storage priorities. Only move charge when it can restart the Capacitor.
+ if(check&&q[7]>=7&&q[9]&&q[6]&&s.protect&&s.e<s.on&&s.buf>=s.on-s.e&&
+    (s.e<s.off||charged&&!s.holdFire)){
+  s.buf-=s.on-s.e
+  s.e=s.on
+  s.cap=true
+  s.below=0
+ }
+ // Never hold a ready pulse during a supply test or override an explicit fire order.
+ const waitForCharge=q[7]&&q[6]&&!s.cap&&!demand&&t<s.ready+20
+ const fire=charged&&(manual||s.fireNow||!s.holdFire&&(q[5]>=5||check)&&!waitForCharge)
  if(manual&&s.heat>=60)ventClick(s)
- if(q[2]&&s.cool&&t>=s.vent&&(s.autoHeat>s.cool||s.manualLoad||s.hot)&&(q[4]>=5&&s.heat>=90||check&&q[7]>=3&&fire&&s.heat>=60)){
+ if(q[2]&&s.cool&&t>=s.vent&&(q[4]>=5&&s.heat>=90&&(s.autoHeat>s.cool||s.manualLoad||s.hot)||q[7]>=3&&fire&&s.heat>=60)){
   if(s.heat>=60)s.fan=true
   s.heat=Math.max(0,s.heat-valvePower(s.stage[4],q[2]));s.vent=t+80
  }
  if(s.heat<=60)s.hot=false
  if(fire){
+  s.pulseStarted=t
   s.fires++;s.cells-=q[5]>=3?80:100
   s.end=t+60+(q[6]>=7&&s.e>=s.on?20:0)+(q[5]>=10&&s.fires%3===0?30:0)
-  s.ready=s.end+s.pause;s.used=false
+  s.ready=s.end+spendCycle(s.resonator,s.pause);s.used=false
   if(!s.pipe&&q[4]>=10&&s.cold>=30&&s.heat<40&&q[2]>=10){s.cold-=30;s.lock=s.end}
  }
  if(s.bridge&&q[5]>=7&&!s.used&&t>=s.end&&t<s.ready&&s.cells>=200&&
     (manual||demand&&s.e<s.max-200||check&&q[7]>=7&&demand&&s.e<s.on)){
   s.cells-=100;s.used=true;s.ready=Math.max(t+1,s.ready-20)
  }
- if(q[3]>=5&&t>=s.stamp&&(s.stampNow||(manual||check&&t<s.end)&&s.e>=s.max*.95)){s.stamp=t+300;s.contract=t+80}
+ if(q[3]>=5&&t>=s.stamp&&(s.stampNow||manual&&s.e>=s.max*.95)){s.stamp=t+300;s.contract=t+80}
  if(s.fireNow||s.stampNow)s.fireNow=s.stampNow=false
  let count=0
  if(demand||s.net||s.e<s.max||s.buf<s.limit){
@@ -244,9 +328,14 @@ export function tick(s,clicks=0,manual=false,demand=0,gift=0){
    s.manualLoad+=clicks
   }
   for(const w of s.team){
-   w.phase+=shiftSpeed(w,t)
+   if(w.remaining){
+    // Spend only the part of this tick needed for the last accelerated click.
+    const speed=shiftSpeed(w),distance=w.remaining*1e7-w.phase
+    w.phase+=speed<distance?speed:distance+Math.floor(w.speed*(1-distance/speed))
+   }else w.phase+=w.speed
    if(w.phase<1e7)continue
    let c=Math.floor(w.phase/1e7);w.phase-=c*1e7
+   if(w.remaining)w.remaining=Math.max(0,w.remaining-c)
    if(w.double){w.fifth+=c;c+=Math.floor(w.fifth/5);w.fifth%=5}
    count+=c
   }
@@ -269,7 +358,6 @@ export function tick(s,clicks=0,manual=false,demand=0,gift=0){
    s.buf+=take;s.e-=take
   }
  }
- if(!demand&&s.split&&check&&q[7]>=5&&q[1]>=5&&t>=s.end&&s.e>=s.max)sell(s,true)
  if(q[5])s.cells=Math.max(s.cells,Math.min(q[5]>=7?200:100,s.cells+count))
  if(q[6]){
   if(s.e>=s.on)s.cap=true
@@ -284,13 +372,12 @@ export function tick(s,clicks=0,manual=false,demand=0,gift=0){
   }else s.below=0
  }else s.below=0
  if(s.time%10===0)thermalTick(s)
- if(s.time===s.shiftEnd)configure(s)
  return true
 }
 
 // A finite probe is an estimate for route search, not a permanent grid certificate.
 export function probe(state,seconds=600,demand=1500,samples){
- const s={...state,crew:state.crew.map(w=>({...w,overtimeUntil:0}))}
+ const s={...state,crew:state.crew.map(w=>({...w,remaining:0}))}
  configure(s)
  let min=s.e,tail=0,low=Infinity,first=Infinity
  const start=s.time

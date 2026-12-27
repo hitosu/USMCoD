@@ -1,19 +1,40 @@
 import {coins} from './coins.js?v=23'
-import {t,locale} from './i18n.js'
+import {t,locale,language,formatMessage} from './i18n.js'
+import {entries} from '../locales/journal.js'
 import {journalNames} from './personnel-names.js'
 const limit=100
-// Draw each incident once per cycle, even if the other pickup type intervenes.
-export function pickupNotes(random=Math.random){
- const pools={coin:[],bolt:[]}
- const last={}
- return type=>{
-  const pool=pools[type]
-  if(!pool.length)for(let i=0;i<8;i++)pool.push(i)
-  const choices=pool.filter(i=>i!==last[type])
-  last[type]=choices[Math.floor(random()*choices.length)]
-  pool.splice(pool.indexOf(last[type]),1)
-  return t(type+'Note'+last[type])
+const variants=entries[language]
+// Shuffle each event independently and avoid repeats across cycle boundaries.
+function shuffleBag(random){
+ const pools=new Map()
+ return (key,count)=>{
+  if(!pools.has(key))pools.set(key,{pool:[]})
+  const bag=pools.get(key)
+  if(!bag.pool.length)bag.pool=Array.from({length:count},(_,i)=>i)
+  const choices=bag.pool.filter(i=>i!==bag.last)
+  bag.last=choices[Math.floor(random()*choices.length)]
+  bag.pool.splice(bag.pool.indexOf(bag.last),1)
+  return bag.last
  }
+}
+export function pickupNotes(random=Math.random){
+ const draw=shuffleBag(random)
+ return type=>{
+  const i=draw(type,8+variants[type].length)
+  return i<8?t(type+'Note'+i):variants[type][i-8]
+ }
+}
+const draw=shuffleBag(Math.random)
+function variant(key){
+ return draw(key,variants[key].length+1)
+}
+function eventText(key,args={}){
+ const index=(args.variant??0)-1
+ const pattern=variants[key]?.[index]
+ return pattern?formatMessage(pattern,args):t(key,args)
+}
+export function logLine(key,args){
+ return eventText(key,{...args,variant:variant(key)})
 }
 export function overflowLog(storage,key,report,now=Date.now,timer=setTimeout){
  let batch
@@ -42,8 +63,8 @@ export function historyFor(storage,key,valid=()=>true){
   const saved=JSON.parse(storage.getItem(key))
   if(Array.isArray(saved))events=saved.filter(e=>e&&Number.isFinite(e.at)&&Math.abs(e.at)<=8.64e15&&typeof e.text==='string'&&valid(e.text)).slice(0,limit)
  }catch{}
- return {events,add(text){
-  events.unshift({at:Date.now(),text})
+ return {events,add(text,args){
+  events.unshift({at:Date.now(),text,...(args&&{args})})
   if(events.length>limit)events.pop()
   try{storage.setItem(key,JSON.stringify(events))}catch{return false}
   return true
@@ -53,12 +74,12 @@ export function historyFor(storage,key,valid=()=>true){
 export function journalBooks(storage,key){
  const room=historyFor(storage,key+'.journal')
  // Store event keys so the facility history follows language changes.
- const eventKeys=['handedOver','supplyOnline','supplyOffline']
+ const eventKeys=['handedOver','supplyOnline','supplyOffline','payFull','payShort']
  const facility=historyFor(storage,key+'.facilityJournal',key=>eventKeys.includes(key))
  function supply(online){
   const status=online?'supplyOnline':'supplyOffline'
-  if(facility.events[0]?.text===status)return true
-  return facility.add(status)
+  if(facility.events.find(e=>e.text.startsWith('supply'))?.text===status)return true
+  return facility.add(status,{variant:variant(status)})
  }
  return {room,facility,supply}
 }
@@ -75,7 +96,7 @@ export function setupJournal(key){
  }
  function preview(){
   const event=facility.events[0]
-  coins(message,log===room?roomMessage:event?t(event.text):t('siteTitle'),true)
+  coins(message,log===room?roomMessage:event?eventText(event.text,event.args):t('siteTitle'),true)
  }
  function view(overview){
   log=overview?facility:room
@@ -94,7 +115,7 @@ export function setupJournal(key){
   time.textContent=clock.format(event.at)
   time.title=new Date(event.at).toLocaleString(locale)
   const message=document.createElement('span')
-  coins(message,log===facility?t(event.text):journalNames(event.text))
+  coins(message,log===facility?eventText(event.text,event.args):journalNames(event.text))
   li.append(time,message)
   return li
  }
@@ -121,7 +142,7 @@ export function setupJournal(key){
  }
  function updateFacility(online,commissioned){
   const previous=facility.events[0]
-  const accepted=!commissioned||facility.add('handedOver')
+  const accepted=!commissioned||facility.add('handedOver',{variant:variant('handedOver')})
   const saved=supply(online)
   if(log===facility&&previous!==facility.events[0]){
    preview()
@@ -129,5 +150,19 @@ export function setupJournal(key){
   }
   return accepted&&saved
  }
- return {record,show,view,updateFacility,notice:text=>coins(message,text,true)}
+ function payday({due,paid,overview}){
+  const key=paid<due?'payShort':'payFull',args={paid,due,variant:variant(key)}
+  if(!overview){
+   const text=eventText(key,args)
+   show(text)
+   return record(text)
+  }
+  const saved=facility.add(key,args)
+  if(log===facility&&!document.hidden){
+   preview()
+   if(dialog.open)refresh()
+  }
+  return saved
+ }
+ return {record,show,view,updateFacility,payday,notice:text=>coins(message,text,true)}
 }

@@ -1,3 +1,4 @@
+import {payroll,paydayMs,salary} from './economy/model.mjs'
 import {ARTIFACT,modules,workerRank} from './lab.js?v=23'
 import {extra} from './production-log.js?v=30'
 import {t,compact,locale,numberFormatter} from './i18n.js'
@@ -10,6 +11,14 @@ function reading(node,n){
  const value=Math.abs(n-Math.round(n))<1e-8?Math.round(n):n
  node.textContent=value>=1000?compact(value):value>0&&value<.01?'<0.01':small(value)
  node.dataset.exact=whole.format(Math.floor(n))
+}
+function balance(cell,inflow,outflow){
+ // Remove subtraction noise before flooring the displayed hundredths.
+ const net=Number((inflow-outflow).toPrecision(15))
+ const sign=net>0?'+':net<0?'−':''
+ reading(cell,Math.abs(net))
+ cell.dataset.sign=sign
+ cell.textContent=sign+cell.textContent
 }
 function node(tag,text){
  const el=document.createElement(tag)
@@ -31,15 +40,90 @@ function plot(figure,samples,average){
  })
 }
 
-export function statistics(engine,{icon,portrait,plate,name,story,actions,explain,stationInfo}){
- const dialog=$('production'),button=$('statistics'),body=dialog.querySelector('tbody')
+export function payrollBreakdown(s){
+ const total=payroll(s.model)
+ const reserve=s.crew.reduce((sum,w)=>sum+(w.job<0?salary(w.level):0),0)
+ return {total,reserve,room:total-reserve}
+}
+
+export function statistics(engine,{icon,portrait,plate,name,story,overtimeTip,actions,explain,stationInfo}){
+ const dialog=$('production'),button=$('statistics'),body=$('roomReport').querySelector('tbody')
  const cursor=$('cursor'),cursorHome=cursor.parentNode
  for(const key of ['statsTitle','statsStation','statsCrew','statsEnergy','statsCash','statsTotal','statsHelp','statsNote','statsUpgrade','statsTrain'])$(key).textContent=t(key)
  $('energyCol').textContent=t('statsEnergy')
  $('cashCol').textContent=t('statsCash')
  button.setAttribute('aria-label',t('statsTitle'))
  $('closeStats').setAttribute('aria-label',t('closeStats'))
- let timer,rows,signature
+ let timer,rows,signature,overview=false
+ let payState
+ for(const row of [$('facilityPayroll'),$('roomPayroll')]){
+  row.cells[0].textContent=t('wageTitle')
+  inspect(row,()=>{
+   const {total,reserve,room}=payrollBreakdown(payState)
+   const seconds=Math.ceil((paydayMs-payState.model.payrollMs)/1000)
+   return [line('title',t('wageTotal',{n:overview?total:room})),
+    overview&&line('price',t('wageReserve',{n:reserve})),
+    total>0&&line('stat',t('wageNext',{n:seconds})),
+    t('wageRule'),overview&&t('facilityWageScope'),
+    t('wageLimit'),line('story',t('wageMotto'))]
+  })
+ }
+ function updatePay(s){
+  payState=s
+  if(!dialog.open||document.hidden)return
+  const {total,room}=payrollBreakdown(s)
+  const row=$(overview?'facilityPayroll':'roomPayroll')
+  if(overview)reading(row.cells[2],total/60)
+  balance(row.cells[3],0,(overview?total:room)/60)
+  if(active===row)renderTip(tip,row.tipContent())
+ }
+ const panel=$('facilityReport')
+ const energyTrend=dialog.querySelector('.energyTrend'),cashTrend=dialog.querySelector('.cashTrend')
+ const history=[]
+ let sampledAt=0,rates
+ for(const id of ['facilityResource','facilityIncome','facilityExpense','facilityBalance','facilityEnergy','facilityCoins'])$(id).textContent=t(id)
+ function setOverview(value){
+  if(value===overview)return
+  if(dialog.open)dialog.close()
+  overview=value
+  hide()
+  clearInterval(timer)
+  dialog.classList.toggle('facilityStats',overview)
+  panel.hidden=!overview
+  $('roomReport').hidden=overview
+  $('statsTitle').textContent=t(overview?'facilityStatsTitle':'statsTitle')
+  button.setAttribute('aria-label',t(overview?'facilityStatsTip':'statsTitle'))
+  history.length=0
+  sampledAt=performance.now()
+  rates=null
+  $('statsWindow').textContent=t('statsWaiting')
+  plot(energyTrend,[],0)
+  plot(cashTrend,[],0)
+ }
+ function facilityRates(summary){
+  // The map uses constant rates between worker updates, including hidden tabs.
+  const now=performance.now(),seconds=Math.floor((now-sampledAt)/1000)
+  if(rates&&seconds>0){
+   for(let i=0;i<Math.min(seconds,60);i++)history.push(rates)
+   if(history.length>60)history.splice(0,history.length-60)
+   sampledAt+=seconds*1000
+  }
+  rates=summary
+  if(dialog.open)renderFacility()
+ }
+ function renderFacility(){
+  if(!rates||document.hidden)return
+  const {output:supply,consumption=0,income,automaticExpense=0}=rates
+  $('statsWindow').textContent=history.length?t('statsWindow',{n:history.length}):t('statsWaiting')
+  plot(energyTrend,history.map(row=>row.output),supply)
+  plot(cashTrend,history.map(row=>row.income),income)
+  reading($('supplyValue'),supply)
+  reading($('demandValue'),consumption)
+  reading($('incomeValue'),income)
+  reading($('expenseValue'),automaticExpense)
+  balance($('energyBalance'),supply,consumption)
+  balance($('coinBalance'),income,automaticExpense)
+ }
  const tip=node('div')
  tip.id='operatorInfo'
  tip.role='tooltip'
@@ -72,6 +156,7 @@ export function statistics(engine,{icon,portrait,plate,name,story,actions,explai
   tip.style.top=Math.max(6,Math.min(height-h-6,top))+'px'
  }
  function inspect(control,content){
+  control.tipContent=content
   const show=()=>showInfo(control,content())
   control.onpointerenter=e=>{if(e.pointerType==='mouse')show()}
   control.onpointerleave=e=>{if(e.pointerType==='mouse'&&active===control&&e.relatedTarget!==tip&&!tip.contains(e.relatedTarget))hide()}
@@ -81,20 +166,24 @@ export function statistics(engine,{icon,portrait,plate,name,story,actions,explai
  }
  function readingInfo(control){
   const cash=control.classList.contains('outCash')
-  return [line('title',t(cash?'statsCash':'statsEnergy')),line(cash?'price':'stat',(cash?'🪙':'')+control.dataset.exact)]
+  const sign=control.dataset.sign??''
+  return [line('title',t(cash?'statsCash':'statsEnergy')),line(sign==='−'?'warning':cash?'price':'stat',sign+(cash?'🪙':'')+control.dataset.exact),
+   control.id==='expenseValue'&&t('automaticExpenseTip')]
  }
  function bindReading(control,kind){
   control.classList.add('statsReading',kind)
   control.tabIndex=0
   inspect(control,()=>readingInfo(control))
  }
+ for(const id of ['supplyValue','demandValue','energyBalance'])bindReading($(id),'outRate')
+ for(const id of ['incomeValue','expenseValue','coinBalance'])bindReading($(id),'outCash')
  const [output,income]=dialog.querySelectorAll('tfoot td')
  bindReading(output,'outRate')
  bindReading(income,'outCash')
  bindReading(dialog.querySelector('.energyTrend b'),'outRate')
  bindReading(dialog.querySelector('.cashTrend b'),'outCash')
  function operator(w,m){
-  const person=node('button'),rank=workerRank(w,m.aura)
+  const person=node('button'),rank=workerRank(w,m.aura,m.mentees)
   person.type='button'
   person.className='statsPerson'
   person.setAttribute('aria-label',t('workerHeading',{name:name(w),n:rank}))
@@ -102,14 +191,14 @@ export function statistics(engine,{icon,portrait,plate,name,story,actions,explai
   inspect(person,()=>[
     line('title',name(w)),
     line('person',t('boosted',{base:w.level,aura:rank-w.level,total:rank})),
-    w.running&&line('warning',t('returning')),line('story',story(w))
+    line('price',t('wagePersonal',{n:salary(w.level)})),...overtimeTip(w),w.running&&line('warning',t('returning')),line('story',story(w))
   ])
   return person
  }
  tip.onpointerleave=e=>{if(e.pointerType==='mouse')hide()}
  dialog.addEventListener('pointerdown',e=>{
   if(tip.contains(e.target)){e.preventDefault();return}
-  if(!e.target.closest('.statsPerson,button.stationLabel,.statsReading'))hide()
+  if(!e.target.closest('.statsPerson,button.stationLabel,.statsReading,.payrollRow'))hide()
  })
  dialog.addEventListener('cancel',e=>{if(active){e.preventDefault();hide()}})
  dialog.addEventListener('close',()=>{
@@ -119,11 +208,11 @@ export function statistics(engine,{icon,portrait,plate,name,story,actions,explai
  dialog.querySelector('.statsScroll').addEventListener('scroll',hide)
  window.addEventListener('resize',()=>{if(active)positionInfo(active)})
  function request(){
-  if(dialog.open&&!document.hidden)engine.postMessage({type:'performance'})
+  if(!overview&&dialog.open&&!document.hidden)engine.postMessage({type:'performance'})
  }
  function watch(){
   clearInterval(timer)
-  if(!dialog.open||document.hidden)return
+  if(overview||!dialog.open||document.hidden)return
   request()
   timer=setInterval(request,1000)
  }
@@ -131,8 +220,10 @@ export function statistics(engine,{icon,portrait,plate,name,story,actions,explai
  button.onclick=()=>{
   signature=null
   // The modal top layer sits above even a fixed cursor on the page.
+  if(overview)renderFacility()
   dialog.append(cursor)
   dialog.showModal()
+  if(payState)updatePay(payState)
   dialog.querySelector('.statsScroll').scrollTop=0
   watch()
  }
@@ -140,7 +231,7 @@ export function statistics(engine,{icon,portrait,plate,name,story,actions,explai
  dialog.addEventListener('close',watch)
  dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
  function build(s,m,includeExtra){
-  hide()
+  if(active&&body.contains(active))hide()
   rows=new Map()
   const fragment=document.createDocumentFragment()
   for(const i of [ARTIFACT,...modules.keys(),extra]){
@@ -184,23 +275,26 @@ export function statistics(engine,{icon,portrait,plate,name,story,actions,explai
   body.replaceChildren(fragment)
  }
  function render(data,s,m){
-  if(!dialog.open||document.hidden)return
+  if(overview||!dialog.open||document.hidden)return
   const {seconds,total,energy,cash,energyRate,cashRate}=data
   const hasExtra=!!(total.energy[extra]||total.cash[extra])
-  const key=JSON.stringify([s.artifactLevel,s.levels,s.paused,m.aura,hasExtra,s.crew.filter(w=>w.job>=0)])
+  const key=JSON.stringify([s.artifactLevel,s.levels,s.paused,m.aura,m.mentees,hasExtra,s.crew.filter(w=>w.job>=0)])
   if(signature!==key){build(s,m,hasExtra);signature=key}
   $('statsWindow').textContent=seconds?t('statsWindow',{n:seconds}):t('statsWaiting')
   for(const [i,cells] of rows){
    reading(cells.energy,total.energy[i])
    reading(cells.cash,total.cash[i])
   }
-  reading(output,energyRate);reading(income,cashRate)
+  reading(output,energyRate);balance(income,cashRate,payrollBreakdown(s).room/60)
   plot(dialog.querySelector('.energyTrend'),energy,energyRate)
   plot(dialog.querySelector('.cashTrend'),cash,cashRate)
-  if(active?.classList.contains('statsReading')){
-   renderTip(tip,readingInfo(active))
+  if(active){
+   renderTip(tip,active.tipContent?active.tipContent():explain(active))
    positionInfo(active)
   }
  }
- return {dialog,render,request}
+ function refreshUpgradeTip(){
+  if(active?.dataset.upgrade!==undefined)showInfo(active,explain(active))
+ }
+ return {dialog,render,request,updatePay,refreshUpgradeTip,setOverview,facilityRates}
 }

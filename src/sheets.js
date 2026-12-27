@@ -5,8 +5,13 @@ export function rowHeights(height,rows,extended){
 }
 export async function sheet(file,cols,rows,extended=false){
  const img=new Image()
- img.src=new URL('../assets/'+file+'.webp',import.meta.url)
- await img.decode()
+ // Canvas can draw a loaded image directly, even when decode() stalls.
+ await new Promise((resolve,reject)=>{
+  const timeout=setTimeout(()=>reject(new Error('Image load timeout')),15000)
+  img.onload=()=>{clearTimeout(timeout);resolve()}
+  img.onerror=()=>{clearTimeout(timeout);reject(new Error('Image load failed'))}
+  img.src=new URL('../assets/'+file+'.webp',import.meta.url)
+ })
  const width=img.width/cols
  const heights=rowHeights(img.height,rows,extended)
  const frames=[]

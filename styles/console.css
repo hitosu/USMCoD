@@ -91,7 +91,7 @@ nav [role=tab]{position:relative;min-width:0;min-height:41px;letter-spacing:.035
 nav [role=tab].active{min-height:47px;background:repeating-linear-gradient(#0000 0 8px,#5d462515 8px 9px),linear-gradient(#fff0c8,#d5b886);box-shadow:inset 0 2px #fff8;color:#312311}
 nav [role=tab].active::after{content:'';position:absolute;left:12%;right:12%;bottom:4px;border-bottom:2px solid #9d3828;transform:rotate(-1deg)}
 nav [role=tab]:disabled{filter:grayscale(1);opacity:.58}
-:is(#list,#popup,.resetArea,.statsAction,#powerBlock) button:not(.close,[data-worker],[role=tab]){
+#skipPass,:is(#list,#popup,.resetArea,.statsAction,#powerBlock) button:not(.close,[data-worker],[role=tab]){
  --light:#68beff;
  --edge:color-mix(in srgb,var(--light) 49%,#101a29);
  --core:color-mix(in srgb,var(--light) 70%,#fffde1);
@@ -104,7 +104,7 @@ nav [role=tab]:disabled{filter:grayscale(1);opacity:.58}
  box-shadow:inset 0 2px 1px #fff9,inset 0 -4px 1px #08121e88,inset 0 0 0 2px #ffffff35,inset 0 0 7px #06122066,0 1px #526173;
  transition:filter .15s,box-shadow .15s;
 }
-:is(#list,#popup,.resetArea,.statsAction) button:is(.gold,#hire,#slot){--light:#ffb536}
+#skipPass.gold,:is(#list,#popup,.resetArea,.statsAction) button:is(.gold,#hire,#slot){--light:#ffb536}
 :is(#list,#popup,.resetArea,.statsAction,#powerBlock) button:is(.mint,[data-train],#music,#sound){--light:#4ae8ac}
 :is(#list,#popup,.resetArea,.statsAction) button:is(#reset,#release,[data-release],#pause){--light:#ff8363}
 :is(#list,#popup,.resetArea,.statsAction,#powerBlock) button:not(.close,[data-worker],[role=tab]):enabled:is(:hover,:focus-visible){
@@ -235,3 +235,64 @@ aside #loadControl.resetArea{padding:0;margin:0;border:0}
  #popup .personActions small{font-size:10px}
 }
 @media(max-width:350px){aside>nav [role=tab]{font-size:12px}}
+
+.raise.withStaff .nextLevel::after{content:'+';font-size:.9em;margin-left:-1px}
+.raise.withStaff:enabled .nextLevel::after{color:#00542c}
+
+#popup .handoffGroup{
+ flex:none;padding:5px 7px 8px;margin-bottom:6px;
+ background:#0c1e30;border:1px solid #446783;border-radius:5px;
+}
+#popup .handoffGroup #handoff{width:100%;--light:#73c5ff}
+
+#training .trainingTools{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:5px;margin-bottom:5px}
+#training .trainingTools #trainRoom{margin:0}
+#training .trainingTools #courseMode{display:grid;place-items:center;height:44px;margin:0;padding:0 0 2px}
+#courseMode svg{width:23px;height:23px;pointer-events:none}
+#training #courseMode[aria-pressed=true]{--light:#ffc358}
+@media (max-width:720px),(max-height:520px){
+ #training .trainingTools{grid-template-columns:minmax(0,1fr) 36px}
+ #training .trainingTools #courseMode{height:36px;min-height:36px}
+ #training .trainingTools #trainRoom{min-height:36px;font-size:11px}
+ #courseMode svg{width:20px;height:20px}
+}
+
+#popup .handoffGroup small{display:flex;flex-wrap:wrap;gap:3px 12px}
+.handoffGroup small span{white-space:nowrap}
+#tooltip .comparison{display:inline-block;max-width:100%;overflow-wrap:normal;vertical-align:top}
+
+#clearance{margin:9px 0 5px;border:1px solid #476a80;border-radius:6px;background:linear-gradient(120deg,#183449,#112237);box-shadow:inset 0 1px #aacfe324,0 2px #050c17}
+#clearance summary{display:grid;grid-template-columns:54px minmax(0,1fr);column-gap:9px;row-gap:3px;position:relative;align-items:center;padding:9px;list-style:none;line-height:1.15;text-align:left}
+#clearance summary::-webkit-details-marker{display:none}
+#clearance summary::after{content:'+';position:absolute;right:8px;top:6px;color:#95e1fa;font-size:16px}
+#clearance[open] summary::after{content:'−'}
+#clearance:is(:hover,:focus-within,[open]){border-color:#72ddf8}
+#clearance canvas{grid-row:1/5;width:100%;height:auto;background:repeating-linear-gradient(#78daff0b 0 1px,transparent 1px 6px),#081927;border:1px solid #395971;border-radius:4px}
+#clearance summary small{color:#93d8ec;text-transform:uppercase;font-size:10px;letter-spacing:.04em;padding-right:14px}
+#clearance strong{font-size:13px;color:#fff1cc}
+#clearance .accessMeter{height:6px;margin-top:2px;background:#071523;border:1px solid #405569}
+#clearance i{display:block;height:100%;background:#69e5d0}
+#clearance .accessCount{color:#c1dcec;font-size:11px}
+#clearance>div{border-top:1px solid #395971;padding:8px 10px;font-size:12px;line-height:1.35}
+@media(max-height:520px),(max-width:720px){
+ #clearance summary{grid-template-columns:42px minmax(0,1fr);column-gap:6px;padding:6px}
+ #clearance strong{font-size:11px}
+ #clearance summary small{font-size:9px;letter-spacing:0}
+}
+
+/* Unlit switches still accept input. Only the rim responds to hover. */
+:is(#popup,#toggles) button[aria-pressed=false]:enabled{
+ background:linear-gradient(#45596a,#26394d 14%,#1f3042 82%,#172634);
+ color:#cadae6;text-shadow:0 1px #071322;filter:none;
+ box-shadow:inset 0 2px 1px #ffffff45,inset 0 -4px 1px #08121eaa,inset 0 0 0 2px #8295a455,0 1px #526173
+}
+:is(#popup,#toggles) button[aria-pressed=false]:enabled:is(:hover,:focus-visible){
+ border-color:#81b9cc;filter:none;
+ box-shadow:inset 0 2px #ffffff42,inset 0 -4px #08121eaa,0 0 0 1px #81b9cc
+}
+#popup #bufferGauge{display:block;width:100%;height:14px;margin:1px 0 7px;accent-color:#74ffe3}
+#bufferGauge::-webkit-meter-bar{border:1px solid #58768a;background:#071723;border-radius:3px}
+#bufferGauge::-webkit-meter-optimum-value{background:#74ffe3}
+#bufferGauge::-moz-meter-bar{background:#74ffe3}
+
+#skipPass:enabled:is(:hover,:focus-visible){filter:brightness(1.17)}

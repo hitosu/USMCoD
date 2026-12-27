@@ -1,3 +1,4 @@
+import {machineAI,mentoredIds} from './economy/model.mjs'
 import {recruit,restorePersonnel} from './names.js'
 import {buildCost,available,training,hireCost,nextCost,salesQuote,preview} from './economy/play.mjs'
 export const RELAY=7,ARTIFACT=9
@@ -29,6 +30,7 @@ export const relayBonus=n=>n?1+Math.floor(n/10):0
 export const nextRelay=n=>n?10*relayBonus(n):1
 export const trainingEffect={cube:.3}
 export function restore(s){
+ if(s.model)delete s.model.split
  if(s.levels.length===RELAY){
   s.levels.push(0)
   for(const w of s.crew)if(w.job===RELAY)w.job=ARTIFACT
@@ -49,28 +51,37 @@ export const tuition=training
 export const hire=hireCost
 export const stage=s=>s.started?'active':s.crew.length?'place':s.money>=startCapacity?'hire':s.energy>=startCapacity?'sell':'fill'
 export const canSell=s=>(s.energy>0||s.model?.excess>0)&&(s.started||stage(s)==='sell')
-export const workerRank=(w,aura)=>w.level+(w.job>=0&&w.job!==RELAY?aura:0)
+export const workerRank=(w,aura,mentees=[])=>w.level+(w.job>=0&&w.job!==RELAY?aura+Number(mentees.includes(w.id)):0)
 export function courseQuote(s,w){
- const target=[3,5,7,10].find(n=>n>w.level)
- if(!target)return null
+ const target=[3,5,7,10].find(n=>n>w.level)??(Math.floor(w.level/2)+1)*2
  let cost=0
  for(let n=w.level;n<target;n++)cost+=tuition(n,s,w)
  return {target,cost}
 }
 export function belowStation(s,w,aura){
  const target=w.job===ARTIFACT?s.artifactLevel??1:s.levels[w.job]
- return w.job>=0&&!w.held&&workerRank(w,aura)<target
+ return w.job>=0&&!w.held&&workerRank(w,aura,s.model?.stage?mentoredIds(s.model):[])<target
 }
 export const workingAt=(w,i)=>w.job===i&&!w.held&&!w.running
-export function teamTraining(s,i,aura=stats(s).aura){
- const target=i===ARTIFACT?s.artifactLevel??1:s.levels[i]
- const workers=s.crew.filter(w=>w.job===i&&belowStation(s,w,aura))
+const installedLevel=(s,i)=>i===ARTIFACT?s.artifactLevel??1:s.levels[i]
+export function teamTraining(s,i,aura=stats(s).aura,target=installedLevel(s,i),mentees=s.model?.stage?mentoredIds(s.model):[]){
+ const workers=s.crew.filter(w=>w.job===i&&!w.held&&workerRank(w,aura,mentees)<target)
  let cost=0
  for(const w of workers){
-  const missing=target-workerRank(w,aura)
+  const missing=target-workerRank(w,aura,mentees)
   for(let step=0;step<missing;step++)cost+=tuition(w.level+step,s,w)
  }
- return {workers,cost,target,aura}
+ return {workers,cost,target,aura,mentees}
+}
+function applyTraining({workers,target,aura,mentees}){
+ for(const member of workers)member.level+=target-workerRank(member,aura,mentees)
+}
+export function upgradePlan(s,i,train=false){
+ const level=installedLevel(s,i)
+ const hardware=i===ARTIFACT?artifactPrice(level):upgradePrice(s,i)
+ const target=level+1
+ const training=train?teamTraining(s,i,s.model?.signal??stats(s).aura,target):null
+ return {target,hardware,training,cost:hardware+(training?.cost??0)}
 }
 export function trainingPlan(s,i){
  const wholeRoom=i===null
@@ -79,7 +90,9 @@ export function trainingPlan(s,i){
   ?(!s.paused?.[RELAY]&&s.crew.some(w=>workingAt(w,RELAY))?relayBonus(s.levels[RELAY]):s.model?.signal??0)
   :s.model?.signal??stats(s).aura
  const jobs=wholeRoom?[...s.levels.keys(),ARTIFACT]:[i]
- const plans=jobs.map(job=>teamTraining(s,job,aura))
+ const relay=wholeRoom&&!s.paused?.[RELAY]&&s.crew.some(w=>workingAt(w,RELAY))?s.levels[RELAY]:s.model?.stage?.[8]??0
+ const mentees=s.model?.mentees?mentoredIds(s.model,relay):[]
+ const plans=jobs.map(job=>teamTraining(s,job,aura,installedLevel(s,job),mentees))
  return {plans,cost:plans.reduce((sum,p)=>sum+p.cost,0),count:plans.reduce((sum,p)=>sum+p.workers.length,0)}
 }
 export const stats=preview
@@ -108,14 +121,15 @@ export function hasVacancy(s,i,carriedId){
  const {occupied,capacity}=staffing(s,i,carriedId)
  return occupied<capacity
 }
-export function act(s,{type,i,id,viaDoor,target,quote:quotedCost}){
+export function act(s,{type,i,id,viaDoor,handoff,target,quote:quotedCost,train=false}){
  const w=s.crew.find(a=>a.id===id)
  function pay(cost){if(s.money<cost)return false;s.money-=cost;return true}
  // The first hire can also miss the cube during onboarding.
  if(type==='exit'){
   if(!w||w.exiting)return false
+  if(handoff&&(w.job!==i||!machineAI(s.levels[i])||s.paused?.[i]||!workingAt(w,i)))return false
   if(w.job>=0){
-   if(!viaDoor||!w.held||reserveFull(s))return false
+   if(!viaDoor||(!handoff&&!w.held)||reserveFull(s))return false
    w.job=-1
    delete w.slot
    delete w.held
@@ -140,22 +154,23 @@ export function act(s,{type,i,id,viaDoor,target,quote:quotedCost}){
   s.crew.unshift(recruit(s.crew))
   return true
  case 'buy':
- case 'upgrade':
-  if(type==='upgrade'&&i===ARTIFACT){
-   const n=s.artifactLevel??1
-   if(!pay(artifactPrice(n)))return false
-   s.artifactLevel=n+1
-   return true
-  }
-  if(!modules[i]||!unlocked(s,i)||(type==='buy')!==(s.levels[i]===0)||!pay(upgradePrice(s,i)))return false
-  s.levels[i]++
+  if(!modules[i]||!unlocked(s,i)||s.levels[i]!==0||!pay(upgradePrice(s,i)))return false
+  s.levels[i]=1
   return true
+ case 'upgrade':{
+  if(i!==ARTIFACT&&(!modules[i]||!s.levels[i]||!unlocked(s,i)))return false
+  const plan=upgradePlan(s,i,train)
+  if(train&&(quotedCost!==plan.cost||target!==plan.target))return false
+  if(!Number.isFinite(plan.cost)||!pay(plan.cost))return false
+  if(i===ARTIFACT)s.artifactLevel=plan.target
+  else s.levels[i]=plan.target
+  if(plan.training)applyTraining(plan.training)
+  return true
+ }
  case 'trainAll':{
   const {plans,cost,count}=trainingPlan(s,i)
   if(!count||!Number.isFinite(cost)||!pay(cost))return false
-  for(const {workers,target,aura} of plans){
-   for(const member of workers)member.level+=target-workerRank(member,aura)
-  }
+  plans.forEach(applyTraining)
   return {count,cost,target:i===null?null:plans[0].target}
  }
  case 'train':

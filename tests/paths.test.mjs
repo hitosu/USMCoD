@@ -125,3 +125,18 @@ test('recruit returns to reserve only after crossing the door, including onboard
  assert.equal(stats(s).rate,1)
  assert.equal(send('reserve'),false)
 })
+
+test('AI handoff reserves a place until the operator reaches the door',()=>{
+ const s={...fresh(),started:true,crew:[{job:1,id:0,level:5}]}
+ const exit={type:'exit',id:0,i:1,viaDoor:true,handoff:true}
+ s.levels[1]=4
+ assert.equal(act(s,exit),false)
+ s.levels[1]=5
+ assert.equal(act(s,{...exit,i:2}),false)
+ assert.equal(act(s,exit),true)
+ assert.equal(s.crew[0].job,-1)
+ assert.equal(s.crew[0].exiting,true)
+ assert.equal(act(s,{type:'assign',i:1,id:0}),false)
+ assert.equal(act(s,{type:'reserve',id:0}),true)
+ assert.equal(s.crew[0].exiting,undefined)
+})

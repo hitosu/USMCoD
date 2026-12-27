@@ -67,9 +67,6 @@ aside>nav,#loadControl{flex:none}
  #list #duty button[data-worker]{grid-template-columns:21px 23px minmax(0,1fr);font-size:10px;padding:2px}
  #list #duty canvas{max-width:100%;height:auto}
  #list #duty small{font-size:10px}
- #list #roster{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
- #roster button[data-worker]{font-size:10px;padding:2px}
- #roster button[data-worker] canvas:first-child{width:39px;height:39px}
  #list .upgradeRow button.raise,#list #duty button.raise{margin:0;padding-inline:5px;min-height:35px}
  #rail{width:10px;margin-left:2px}
  #popup:not([hidden]){padding:5px;gap:3px;font-size:12px}
@@ -117,31 +114,35 @@ aside>nav,#loadControl{flex:none}
 .pickup[data-kind=clock].expiring{animation:clockFlash .48s ease-in-out infinite alternate}
 .pickup[data-kind=clock].collected{animation:collectRise .74s ease-out forwards}
 @keyframes clockFlash{to{opacity:.45}}
-#overtime{width:min(94vw,690px,calc(285dvh - 310px));max-width:98vw;container-type:inline-size}
+#overtime{position:fixed;inset:auto;margin:0;width:min(94vw,690px,calc(285dvh - 310px));max-width:98vw;container-type:inline-size}
 #overtime .journalBar{gap:2cqw;padding:1.4cqw 2.4cqw}
 #overtime h2{font-size:clamp(12px,3cqw,19px);letter-spacing:0}
 #passChoose{font-size:clamp(10px,2.4cqw,14px);color:#c2daef}
 #passChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5cqw;padding:2cqw}
 #passChoices button{
- --accent:#71f3be;aspect-ratio:1;min-width:0;padding:1cqw .4cqw;
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8cqw;
+ aspect-ratio:1;min-width:0;min-height:0;padding:1cqw .4cqw;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5cqw;
  border:2px solid color-mix(in srgb,var(--accent) 65%,#172941);border-radius:7px;
  background:radial-gradient(ellipse at 50% 28%,color-mix(in srgb,var(--accent) 28%,#152137),#102035 76%);
  box-shadow:inset 0 2px #fff3,inset 0 -4px #0004,0 2px #050d18;
  color:#eaf5ff;font-size:clamp(10px,2.55cqw,16px);line-height:1.18;text-wrap:balance;
 }
-#passChoices button:nth-child(2){--accent:#ffd456}
-#passChoices button:nth-child(3){--accent:#a9ceff}
+#passChoices small{color:var(--accent);text-transform:uppercase;font-size:clamp(9px,2.4cqw,16px);line-height:1}
+#passChoices .passLevel{width:auto;height:clamp(14px,4cqw,24px);max-width:8cqw;object-fit:contain}
 #passChoices button:is(:hover,:focus-visible){border-color:var(--accent);filter:brightness(1.23);transform:translateY(-2px)}
 #passChoices button:active{transform:translateY(1px)}
-#passChoices strong{color:var(--accent);font-size:clamp(10px,2.75cqw,18px);line-height:1.05;overflow-wrap:anywhere}
+#passChoices strong{color:#f4faff;font-size:clamp(10px,2.75cqw,18px);line-height:1.05;overflow-wrap:anywhere}
 #passChoices button div{display:flex;justify-content:center;align-items:center;gap:.4cqw}
 #passChoices canvas{width:11cqw;height:11cqw;filter:drop-shadow(0 2px 4px #0008);pointer-events:none}
-#passChoices canvas+canvas{width:7cqw;height:7cqw}
+#passChoices canvas:last-child{width:7cqw;height:7cqw}
 @container (max-width:440px){
- #passChoices button{font-size:clamp(9px,2.75cqw,11px);padding:.5cqw;line-height:1.08}
- #passChoices canvas{width:8cqw;height:8cqw}
- #passChoices canvas+canvas{width:6cqw;height:6cqw}
+ #passChoices button{font-size:clamp(9px,2.75cqw,11px);padding:.5cqw;gap:.25cqw;line-height:1.02}
+ #passChoices canvas{width:7cqw;height:7cqw}
+ #passChoices strong{font-size:clamp(9px,2.7cqw,11px)}
+ #passChoices button>span{max-width:100%;overflow-wrap:anywhere;text-wrap:pretty}
+ #passChoices .coinAmount{line-height:1}
+ #passChoices button{min-height:106px;width:100%}
+ #passChoices canvas:last-child{width:6cqw;height:6cqw}
  #passChoose{font-size:9px}
 }
 @media(pointer:fine){
@@ -165,3 +166,95 @@ aside>nav,#loadControl{flex:none}
  @keyframes revealFloor{from{clip-path:inset(58% 0 0 19%);filter:brightness(.6)}to{clip-path:inset(0);filter:brightness(1)}}
  @keyframes showNotice{0%,70%{opacity:0}100%{opacity:1}}
 }
+
+/* A three-seat bench is one repeatable section of the waiting room. */
+#list #roster{
+ display:block;position:relative;margin:2px 0 8px;padding:12px 5% 6px;
+ border:4px ridge #506783;border-radius:7px;box-shadow:inset 0 0 0 3px #081724,inset 0 8px 16px #020d1e;
+ background:linear-gradient(90deg,#0a1626aa,transparent 20% 80%,#0a1626aa),
+ repeating-linear-gradient(90deg,#10283788 0 2px,transparent 2px 20px),
+ repeating-linear-gradient(#10283788 0 2px,#215064 2px 20px);
+}
+#roster::before{
+ content:"";position:absolute;inset:2px 30% auto;height:4px;border:2px solid #0d1e30;
+ background:#acffed;box-shadow:0 3px 10px #45ffe8aa,0 0 0 1px #7194a3
+}
+.bench{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:relative;height:clamp(72px,28cqw,92px)}
+.bench::before,.bench::after{content:"";position:absolute;pointer-events:none}
+.bench::before{
+ inset:58% 1% 18%;border:2px solid #101827;border-radius:4px;
+ background:linear-gradient(#f1b465 0 9%,#a95c34 9% 39%,#502d28 39% 53%,#ffca7b 53% 68%,#ca7640 68% 82%,#753a25 82%);
+ box-shadow:inset 4px 0 #688398,inset -4px 0 #688398,0 3px #425a72,0 6px #0a1827
+}
+.bench::after{
+ inset:calc(82% + 5px) 6% 2%;border-inline:6px ridge #5b7384;box-shadow:0 4px 3px #06122299
+}
+#list #roster [data-worker]{
+ position:relative;z-index:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
+ padding:0;margin:0;height:100%;min-height:0;min-width:0;background:none;box-shadow:none;border:0;touch-action:none
+}
+#roster [data-worker] canvas{width:auto;max-width:100%;object-fit:contain;flex:none;margin:0;pointer-events:none}
+#roster [data-worker] canvas[role=img]{height:25%;width:auto!important}
+#roster [data-worker] canvas:last-child{height:75%;transform-origin:50% 78%}
+#roster [data-worker]:nth-child(3) canvas:last-child{scale:-1 1}
+#roster [data-worker]:is(:hover,:focus-visible,[aria-pressed=true]) canvas:last-child{filter:drop-shadow(0 0 3px #7bffe2) brightness(1.15)}
+#roster [data-worker].lifted{visibility:hidden}
+.benchTraining{display:grid;grid-template-columns:1fr minmax(95px,42%);align-items:center;gap:4px;font-size:12px;overflow-wrap:anywhere}
+#list .benchTraining button.raise{padding-inline:4px}
+
+/* Overtime passes use metal edging, corner tabs and different trim by grade. */
+#overtime{border:2px solid #627c96;box-shadow:0 0 0 4px #08111c,0 15px 55px #000b;background:#0d1829}
+#overtime::backdrop{background:#020813c9}
+#overtime .journalBar{background:linear-gradient(#293e58,#16273b);border-bottom:2px solid #536980}
+#passTitle{display:flex;align-items:center;gap:1.4cqw}
+#passTitle::before{content:"";width:5cqw;aspect-ratio:1;background:center/contain no-repeat url(../assets/overtime.svg)}
+#passChoices{padding:2.5cqw;gap:2cqw}
+#passChoices button{
+ --edge:color-mix(in srgb,var(--accent) 65%,#172941);
+ --trim:linear-gradient(var(--accent) 0 0);
+ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);
+ grid-template-rows:auto 1fr auto minmax(3.5em,auto);place-items:center;
+ border-color:var(--edge);padding:1.6cqw 1.1cqw;aspect-ratio:auto;min-height:30cqw;
+ box-shadow:inset 0 0 0 2px #07111e,inset 0 0 3cqw color-mix(in srgb,var(--accent) 19%,transparent),0 4px #030b15;
+}
+#passChoices button::before{
+ content:"";position:absolute;inset:-2px;z-index:-1;pointer-events:none;
+ background:var(--trim) left top,var(--trim) left top,var(--trim) right top,var(--trim) right top,
+ var(--trim) left bottom,var(--trim) left bottom,var(--trim) right bottom,var(--trim) right bottom;
+ background-size:var(--tab) 3px,3px var(--tab);background-repeat:no-repeat;
+ border-radius:6px;filter:drop-shadow(0 1px 1px #030b15)
+}
+#passChoices [data-grade="0"]{--tab:1.7cqw;--edge:#708498}
+#passChoices [data-grade="1"]{--tab:3.1cqw;outline:1px solid var(--edge);outline-offset:-5px}
+#passChoices [data-grade="2"]{--tab:4.6cqw;--trim:linear-gradient(125deg,#f7dcff,#b065ff);border:3px double var(--accent)}
+#passChoices [data-grade="3"]{
+ --tab:6cqw;--trim:linear-gradient(125deg,#ffe08b,#fff9c6,#e18d25);
+ border:3px double #ffc244;outline:1px solid #ad722e;outline-offset:-6px;
+ box-shadow:inset 0 0 3cqw #ff992941,0 0 1.5cqw #ffaf3355,0 4px #030b15
+}
+#passChoices :is([data-grade="2"],[data-grade="3"])::after{
+ content:"";position:absolute;top:0;left:50%;width:1.4cqw;aspect-ratio:1;transform:translate(-50%,-65%) rotate(45deg);
+ background:var(--accent);border:1px solid #15142b;box-shadow:0 0 6px var(--accent)
+}
+#passChoices [data-grade="3"]::after{box-shadow:1.4cqw -1.4cqw #ec9f33,-1.4cqw 1.4cqw #ec9f33,0 0 8px #ffbe43}
+#passChoices small{letter-spacing:.08em;text-shadow:0 1px 3px #030915}
+#passChoices button>span{font-size:.88em;color:#e1edf8;min-height:2.35em;display:block;align-content:center}
+@container(max-width:440px){
+ #passChoices button{min-height:132px;gap:3px;padding:8px 5px}
+ #passChoices small{letter-spacing:0;font-size:clamp(8px,2.45cqw,10px)}
+ #passChoices button>span{font-size:clamp(9px,2.6cqw,11px);min-height:3.1em}
+}
+
+#passDetails{
+ position:fixed;inset:auto;margin:0;width:min(340px,94vw);max-height:96dvh;pointer-events:none;
+ color:#e1edf8;background:#071522fa;border:2px solid #67debf;border-radius:5px;
+ padding:10px 13px;box-shadow:0 6px 20px #020915b0;font-size:clamp(11px,2.9vw,14px);line-height:1.35
+}
+#passChoices button{touch-action:manipulation;user-select:none;-webkit-touch-callout:none}
+#passDetails .tip-line{display:block}
+#passDetails::backdrop{pointer-events:none}
+
+#skipPass{display:flex;align-items:center;justify-content:center;gap:.6em;flex:none;white-space:nowrap;padding:5px 12px;min-height:32px;font-size:clamp(11px,2.6cqw,16px)}
+@media(max-height:440px){#overtime{width:min(94vw,690px,calc(235dvh - 300px))}}
+
+.passFooter{display:flex;align-items:center;justify-content:space-between;gap:2cqw;padding:0 2.5cqw 2cqw;color:#c2daef;font-size:clamp(10px,2.35cqw,15px)}

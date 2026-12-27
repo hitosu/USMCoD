@@ -170,3 +170,28 @@ html.carryingWorker,html.carryingWorker *{cursor:none!important;user-select:none
 #language{background:#162d41;color:#ffe3a0;font:inherit;border:2px solid #526d89;border-radius:5px;padding:6px 12px}
 :lang(ru) aside>nav [role=tab]{font-size:clamp(11px,1vw,13px)}
 :lang(ru) #popup nav [role=tab]{font-size:11px}
+
+#production.facilityStats{width:min(760px,96vw)}
+#production #facilityReport table{table-layout:fixed;display:table}
+#production #facilityReport thead{display:table-header-group}
+#production #facilityReport tbody{display:table-row-group}
+#production #facilityReport tr{display:table-row}
+#production #facilityReport :is(td,th){padding:12px 14px;border-bottom:1px solid #283f56}
+#production #facilityReport :is(td,th:not(:first-child)){text-align:right}
+#facilityReport #facilityEnergy{color:#79efd2}
+#facilityReport #facilityCoins{color:#ffd274}
+#production td[data-sign]{color:#b7c8d8}
+#production td[data-sign="+"]{color:#70ed99}
+#production td[data-sign="−"]{color:#ff807a}
+@media(max-width:520px){
+ #facilityResource{width:21%}
+ #facilityIncome{width:29%}
+ #production #facilityReport :is(td,th){padding:9px 4px;font-size:clamp(10px,3vw,13px)}
+ #production.facilityStats h2{font-size:12px}
+}
+
+
+#production .payrollRow th{color:#ffd274}
+#production .payrollRow:is(:hover,:focus-visible)>*{background:#1d344b}
+#production #facilityPayroll th::before{content:"↳ ";color:#8daac0}
+@media(max-width:520px){#production #facilityPayroll th::before{content:none}}

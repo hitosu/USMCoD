@@ -70,7 +70,10 @@ test('hidden worker checkpoints, handles a delayed arrival and catches up after 
  delete ref.crew.at(-1).running
  rebuild(ref)
  advanceRoom(ref,7199.5)
- for(const key of ['hits','money','energy'])assert.equal(latest.state[key],ref[key],key)
+ for(const key of ['hits','energy'])assert.equal(latest.state[key],ref[key],key)
+ const payroll=120*3*(1+3)
+ assert.equal(latest.payday.paid,payroll)
+ assert.ok(Math.abs(latest.state.money-(ref.money-payroll))<1e-6)
 })
 
 function activeLab(){

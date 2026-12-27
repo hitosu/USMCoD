@@ -4,10 +4,26 @@ const artifact=[
  ['night-shift-clean',1.43,1],
  ['coffee-relay',2.84,.8]
 ]
-const scores={artifact}
+const scores={artifact,map:[['grid-dispatch',1.5,.8]]}
 
 export function createScore(ctx,error){
- let list,current,next,spare,timer,enabled=false
+ const players=new Map()
+ let active
+ return (room,audible)=>{
+  if(!audible||!scores[room]){
+   active?.(false)
+   active=null
+   return
+  }
+  if(!players.has(room))players.set(room,playlist(ctx,error,scores[room],room==='artifact'?'room-01/':''))
+  const player=players.get(room)
+  if(active!==player)active?.(false)
+  active=player
+  active(true)
+ }
+}
+function playlist(ctx,error,list,folder){
+ let current,next,spare,timer,enabled=false
  function deck(){
   const audio=new Audio(),gain=ctx.createGain()
   ctx.createMediaElementSource(audio).connect(gain).connect(ctx.destination)
@@ -35,7 +51,7 @@ export function createScore(ctx,error){
   d.level=.16*level
   d.volume.cancelScheduledValues(ctx.currentTime)
   d.volume.value=0
-  d.audio.src='assets/music/room-01/'+name+'.mp3'
+  d.audio.src='assets/music/'+folder+name+'.mp3'
   return d
  }
  function play(d){
@@ -61,20 +77,16 @@ export function createScore(ctx,error){
   current.volume.setTargetAtTime(current.level*tail,ctx.currentTime,.012)
   timer=setTimeout(sync,20)
  }
- return (room,audible)=>{
-  const tracks=scores[room]
-  enabled=audible&&!!tracks?.length
-  if(!enabled||tracks!==list){
+ return audible=>{
+  enabled=audible
+  if(!enabled){
    clearTimeout(timer)
    current?.audio.pause()
    next?.audio.pause()
-   if(!enabled)return
-   if(current)spare=current
-   const standby=next
-   next=null
-   list=tracks
+   return
+  }
+  if(!current){
    current=prepare(0)
-   spare=standby
    current.volume.value=current.level
   }
   if(current.audio.paused){

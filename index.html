@@ -3,11 +3,11 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg">
 <title>Ultimate Super Mega Clicker of Doom</title>
 <link rel="preload" href="assets/fonts/ibm-plex-mono-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles/style.css?v=29">
-<link rel="stylesheet" href="styles/console.css?v=38">
-<link rel="stylesheet" href="styles/performance.css?v=38">
+<link rel="stylesheet" href="styles/style.css?v=30">
+<link rel="stylesheet" href="styles/console.css?v=45">
+<link rel="stylesheet" href="styles/performance.css?v=44">
 <link rel="stylesheet" href="styles/map.css?v=48">
-<link rel="stylesheet" href="styles/layout.css?v=5">
+<link rel="stylesheet" href="styles/layout.css?v=12">
 <main>
 <header>
 <button type="button" id="globalMenu" disabled><img src="assets/usmcod.webp" alt="USMCoD"></button>
@@ -51,10 +51,24 @@
    <figure class="energyTrend"><figcaption><span id="statsEnergy"></span><b></b></figcaption><canvas width="720" height="110"></canvas></figure>
    <figure class="cashTrend"><figcaption><span id="statsCash"></span><b></b></figcaption><canvas width="720" height="110"></canvas></figure>
   </div>
+  <div id="facilityReport" hidden>
+   <table>
+    <thead><tr><th id="facilityResource" scope="col"></th><th id="facilityIncome" scope="col"></th><th id="facilityExpense" scope="col"></th><th id="facilityBalance" scope="col"></th></tr></thead>
+    <tbody>
+     <tr><th id="facilityEnergy" scope="row"></th><td id="supplyValue"></td><td id="demandValue"></td><td id="energyBalance"></td></tr>
+     <tr><th id="facilityCoins" scope="row"></th><td id="incomeValue"></td><td id="expenseValue"></td><td id="coinBalance"></td></tr>
+     <tr id="facilityPayroll" class="payrollRow" tabindex="0"><th scope="row"></th><td>—</td><td class="outCash"></td><td></td></tr>
+    </tbody>
+   </table>
+  </div>
+  <div id="roomReport">
   <table><thead><tr><th id="statsStation" scope="col"></th><th id="statsCrew" scope="col"></th><th id="energyCol" class="outRate" scope="col"></th><th id="cashCol" class="outCash" scope="col"></th><th id="statsUpgrade" scope="col"></th><th id="statsTrain" scope="col"></th></tr></thead>
-   <tbody></tbody><tfoot><tr><th scope="row" colspan="2" id="statsTotal"></th><td class="outRate"></td><td class="outCash"></td><td colspan="2" class="statsSpacer"></td></tr></tfoot>
+   <tbody></tbody>
+   <tbody><tr id="roomPayroll" class="payrollRow" tabindex="0"><th scope="row"></th><td></td><td class="outRate">—</td><td class="outCash"></td><td colspan="2" class="statsSpacer"></td></tr></tbody>
+   <tfoot><tr><th scope="row" colspan="2" id="statsTotal"></th><td class="outRate"></td><td class="outCash"></td><td colspan="2" class="statsSpacer"></td></tr></tfoot>
   </table>
   <details><summary id="statsHelp"></summary><p id="statsNote"></p></details>
+  </div>
  </div>
 </dialog>
 <dialog id="settings" aria-labelledby="menuTitle">
@@ -75,6 +89,7 @@
 <dialog id="overtime" aria-labelledby="passTitle">
  <div class="journalBar"><h2 id="passTitle"></h2><span id="passChoose"></span></div>
  <div id="passChoices"></div>
+ <div class="passFooter"><span id="passUnpaid"></span><button class="gold" id="skipPass"></button></div>
 </dialog>
 <dialog id="loadReport" aria-labelledby="loadTitle">
  <div class="journalBar"><h2 id="loadTitle"></h2><button id="closeReport">×</button></div>
@@ -86,4 +101,8 @@
  <ol id="entries" tabindex="0"></ol>
 </dialog>
 <canvas width="192" height="160" id="cursor"></canvas>
-<script type="module" src="src/game.js?v=79"></script></html>
+<dialog id="startupError" aria-labelledby="startupTitle">
+ <h2 id="startupTitle"></h2><p></p><button type="button" class="gold"></button>
+</dialog>
+<script src="src/startup.js?v=2"></script>
+<script type="module" src="src/game.js?v=120"></script></html>

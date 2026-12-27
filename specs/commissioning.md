@@ -9,7 +9,7 @@ The only acceptance criterion is a passing automatic **1,500 E/s** supply projec
 | 750 | 750 E/s | 120 s |
 | Final test | 1,500 E/s | 3,600 s |
 
-1. Copy the current shift, including charge, reserve, heat, people, configured automation and cycle progress. Simulate immediately. The player does not wait an hour or earn forecast money.
+1. Copy the current shift, including charge, reserve, heat, people, configured automation and cycle progress. Clear temporary overtime uses in the copy. Leave the live payroll timer untouched. Simulate immediately. The player does not wait an hour or earn forecast money.
 2. Run 36,000 steps for the final test. No manual clicks, pickups or further purchases. Existing automatic controls operate. Subtract 150 E of demand per step before storing or selling new output.
 3. Reject on the first unmet draw. Otherwise compare minimum combined Battery and Stabilizer energy during 20–50% and 70–100% of the forecast. Allow a fall of at most max(1, 3 × automatic click rate) E for timing noise. A deeper decline fails the stability check.
 4. Plot the combined Battery and buffer reserve over the projection, retaining the low point of each interval. Report minimum Battery charge, time of first shortage or a falling reserve warning. Retest after adjusting the room. A passing report offers **Hand over facility**. The worker validates again and refuses handover while staff are held or running.

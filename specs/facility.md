@@ -18,7 +18,9 @@ Blank cells are unused space. The lift occupies one square to the left of the co
 
 Pan by dragging. Zoom with the wheel, pinch or buttons between 25% and 100%. Fit restores the overview. The room preview uses the purchased installations, with a central plate showing Monolith level, E/s and coins/s. Preserve readable type until the smallest zoom levels. Omit Battery charge.
 
-On map entry, run a copy of the room for 600 seconds without player input to settle initial conditions. Over the next 3,600 seconds take average useful production (generated less wasted) and coin income. Apply that income over elapsed map time using a single room profile. Individual worker clicks, local charge, heat and pulse cycles do not advance in the original room during this mode. Recompute the profile on the next exit from the room. This approximation differs from a hidden tab still inside the room, where the detailed economy continues.
+On map entry, disable overtime in a copy of the room and run it for 600 seconds without player input to settle initial conditions. Over the next 3,600 seconds take average useful production (generated less wasted) and coin income. Apply that income over elapsed map time using a single room profile. Individual worker clicks, local charge, heat and pulse cycles do not advance in the original room during this mode. Recompute the profile on the next exit from the room. This approximation differs from a hidden tab still inside the room, where the detailed economy continues.
+
+The map profile measures gross sales before payroll. The shared payday clock advances independently and pays the entire roster from the live wallet. Returning to the lab resumes any unused overtime actions. Map previews and forecasts spend neither wages nor overtime uses. The facility report shows a rolling minute of rates for this visit and a separate payroll breakdown. Its journal records power changes, handover and facility paydays. The map loops Grid Dispatch.
 
 ## Beyond the first level — planned, not playable
 
@@ -30,7 +32,7 @@ On map entry, run a copy of the room for 600 seconds without player input to set
 - Research initially consumes electricity. Aim to fit its basic room load and first two installations within the 1,500 E/s supply tested in Object 001. Later experiments may require other resources.
 - A possible opening is manual sample analysis, then a steady low-output instrument and a slower experiment with a larger payout. Manual calibration could accelerate the long experiment. The machines, recipes, exact yields and interaction are undecided.
 - Science will fund later rooms and upgrades. Give the new room a strong initial reason to click, then gradually automate that work. Keep the first room relevant through stable supply and surplus revenue.
-- The desired typical handover wallet covers the room and two starting installations. In the current 192 runs at three clicks/s, the lower median balance was 5,490 coins. This is a budget reference only. Account for staffing, transfers and actual player behavior before setting construction prices.
+- The desired typical handover wallet covers the room and two starting installations. In the current 192 runs at three clicks/s, the lower median balance was 5,264 coins. This is a budget reference only. Account for staffing, transfers and actual player behavior before setting construction prices.
 
 ### Facility economy still to design
 
