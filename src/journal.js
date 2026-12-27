@@ -1,5 +1,5 @@
 import {coins} from './coins.js?v=23'
-import {t,locale,language,formatMessage} from './i18n.js?v=29'
+import {t,locale,language,formatMessage} from './i18n.js?v=49'
 import {entries} from '../locales/journal.js?v=3'
 import {journalNames} from './personnel-names.js'
 const limit=100
@@ -29,6 +29,7 @@ function variant(key){
  return draw(key,variants[key].length+1)
 }
 function eventText(key,args={}){
+ if(key==='guide_commissioned')return t('clerkName')+' — '+t(key)
  const index=(args.variant??0)-1
  const pattern=variants[key]?.[index]
  return pattern?formatMessage(pattern,args):t(key,args)
@@ -81,7 +82,7 @@ export function journalBooks(storage,key){
   return true
  })
  // Store event keys so the facility history follows language changes.
- const eventKeys=['handedOver','supplyOnline','supplyOffline','payFull','payShort']
+ const eventKeys=['guide_commissioned','handedOver','supplyOnline','supplyOffline','payFull','payShort']
  const facility=historyFor(storage,key+'.facilityJournal',key=>eventKeys.includes(key))
  function supply(online){
   const status=online?'supplyOnline':'supplyOffline'
@@ -151,7 +152,7 @@ export function setupJournal(key){
  }
  function updateFacility(online,commissioned){
   const previous=facility.events[0]
-  const accepted=!commissioned||facility.add('handedOver',{variant:variant('handedOver')})
+  const accepted=!commissioned||facility.add('guide_commissioned')
   const saved=supply(online)
   if(log===facility&&previous!==facility.events[0]){
    preview()

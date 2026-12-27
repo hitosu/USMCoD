@@ -59,6 +59,7 @@ export function facility(engine,drawPreview,plate){
  $('zoomIn').onclick=()=>zoom(1.25)
  $('zoomOut').onclick=()=>zoom(.8)
  plan.onwheel=e=>{
+  if(e.target.closest('#guide'))return
   e.preventDefault()
   const r=plan.getBoundingClientRect()
   zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode?16:1),-200,200)*.002),e.clientX-r.left-plan.clientLeft,e.clientY-r.top-plan.clientTop)
@@ -68,7 +69,7 @@ export function facility(engine,drawPreview,plate){
   return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}
  }
  plan.onpointerdown=e=>{
-  if(e.button!==0||e.target.closest('#mapTools')||points.size>=2)return
+  if(e.button!==0||e.target.closest('#mapTools,#guide')||points.size>=2)return
   if(!points.size)moved=false
   else moved=true
   points.set(e.pointerId,{x:e.clientX,y:e.clientY})

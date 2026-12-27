@@ -1,4 +1,4 @@
-import tips from './en-tips.js?v=2'
+import tips from './en-tips.js?v=4'
 import {bios} from './en-bios.js'
 export default {
  ...tips,
@@ -82,7 +82,6 @@ export default {
  relayNext:'Next +1 at working level {next} · {left} to go',
  expertise:'Expertise +{n}%',relayExpert:'Expertise · upgrade discount {n}%',feeExpert:'Expertise · fee reduction {n}%',
  details:'Performance breakdown',interval:'1 click every {n} s',
- yield:'Per click · {base} base + {amp} amplifier. Every fifth +{res}. Half full +{cap}.',
  rankComparison:'Parentheses show clicks/s above or below a worker at the artifact’s level.',wheelShare:'Kovács Flywheel +{n}%',storageTotal:'Total capacity {n}',
  totalRate:'({base} staff + {arm} arm) × (1 + {wheel}%) = {rate}/s',
  potential:'Potential · {effect}',baseEffect:'Base · {effect}',relayRule:'The transmitter uses permanent training only.',
@@ -159,19 +158,17 @@ export default {
  hire:'Hire  {sum}', train:'Train → Lv. {next} {sum}', vacant:'No operator', effective:'Effective level {n} / {max}',
  stopped:'Offline', upgrade:'Upgrade → Lv. {next} · {sum}', release:'Return to reserve', click:'Click the artifact',
  arm:'Kramer Manipulator', armEffect:'{n} clicks/s',
- armStory:'Otto Kramer built a mechanical arm to clock in from home. When the fraud came to light, the arm stayed on the payroll.',
  battery:'Volskaya Battery', batteryEffect:'+{n} capacity, +{bonus}% full sale',
- batteryStory:'Vera Volskaya trapped a thunderstorm in an empty safe. Accounting discovered that a full safe sells for more than its contents.',
+ batteryStory:'Vera Volskaya locked a thunderstorm in a safe. The first inventory ended when the same bolt of lightning struck the accountant twice.',
  amp:'Mori Amplifier', ampEffect:'+{n} per click',
  ampStory:'Akira Mori wanted to hear what the Monolith was whispering. The first word blew every fuse on the floor. The second still powers the emergency lights.',
  wheel:'Kovács Flywheel', wheelEffect:'+{n}% speed',
- wheelStory:'Miklós Kovács took a wheel from a clock that ran six months fast. Operators now finish tomorrow’s shift by the end of today’s.',
- resonance:'Rivera Resonator', resonanceEffect:'+{n} every 5th click',
- resonanceStory:'Alma Rivera noticed that something inside the cube answered every fifth knock. She requested an interpreter. They sent a generator.',
+ resonance:'Rivera Resonator',
+ resonanceStory:'Alma Rivera sustained record output for six seconds. The planning department had time to make it the new quota.',
  converter:'Gross Auto-seller', converterEffect:'Overflow · {n}% fee',
- converterStory:'Felix Gross found a buyer for surplus energy on the other side of a wall socket. He pocketed half the proceeds until the engineers found the commission dial.',
+ converterStory:'Felix Gross designed a system to sell surplus energy with minimal human involvement. The only person it needed was the holder of the account that received the commission.',
  autoSold:'Overflow sales · {sum} earned in the last 30 seconds.',
  overflowReady:'Storage full. The auto-seller will sell each extra unit.',
- capacitor:'Chen Capacitor', capacitorEffect:'+{n} at half charge or more',
- capacitorStory:'Lin Chen found that a half-full battery could draw power from nearby appliances. The ethics board ruled that pacemakers were off limits from then on.'
+ capacitor:'Chen Capacitor',
+ capacitorStory:'Lin Chen proved that energy could be stored almost indefinitely. The rest of the proof was found in the next building.'
 }

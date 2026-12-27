@@ -1,6 +1,6 @@
 import {coins} from './coins.js?v=23'
 import {target,briefingDue} from './grid.js?v=24'
-import {t,number} from './i18n.js?v=29'
+import {t,number} from './i18n.js?v=49'
 import {ARTIFACT,modules,stage,stats,workingAt} from './lab.js?v=63'
 import {machineAI} from './economy/model.mjs?v=23'
 
@@ -23,6 +23,7 @@ export function ampTransfer(s,m){
 export function guide(key,frames,poses,record){
  const box=document.getElementById('guide'),face=box.querySelector('canvas')
  const g=face.getContext('2d'),copy=box.querySelector('p'),close=box.querySelector('button')
+ const room=box.parentElement
  const slot=key+'.guide',seen=new Set()
  let topic='',since=0,frame
  try{for(const id of JSON.parse(localStorage.getItem(slot)||'[]'))seen.add(id)}catch{}
@@ -52,7 +53,8 @@ export function guide(key,frames,poses,record){
   coins(copy,text)
   copy.parentElement.scrollTop=0
   box.hidden=false
-  record(t('clerkName')+' — '+text,id)
+  // The facility journal records the handover in the active locale.
+  if(id!=='commissioned')record(t('clerkName')+' — '+text,id)
   since=performance.now()
  }
  function update(s,m,event,result){
@@ -115,5 +117,15 @@ export function guide(key,frames,poses,record){
   g.clearRect(0,0,face.width,face.height)
   g.drawImage(next,0,0,face.width,face.height)
  }
- return {update,animate,get loadUnlocked(){return topic==='commission'||seen.has('commission')}}
+ function handover(plan){
+  plan.append(box)
+  say('commissioned')
+ }
+ function enterRoom(){
+  if(topic!=='commissioned')return
+  hide()
+  topic=''
+  room.append(box)
+ }
+ return {update,animate,handover,enterRoom,get loadUnlocked(){return topic==='commission'||seen.has('commission')}}
 }

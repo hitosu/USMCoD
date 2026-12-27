@@ -1,4 +1,5 @@
-import {t as tr,locale,number,money,compact,language,saveLanguage} from './i18n.js?v=29'
+import {actionKey} from './action-icons.js'
+import {t as tr,locale,number,money,compact,language,saveLanguage} from './i18n.js?v=49'
 import {liftVoice} from './names.js?v=24'
 import {displayName as name} from './personnel-names.js'
 import {coins,coinHTML} from './coins.js?v=23'
@@ -6,14 +7,14 @@ import {drops,amount,spot,skipReward} from './rewards.js?v=25'
 import {swing,fastPull,missedDrop,followDrop,remainingWalk,door,atDoor} from './carry.js?v=53'
 import {obstacles,workplace} from './paths.js?v=4'
 import {line,change,renderTip} from './tooltip.js?v=24'
-import {setupJournal,overflowLog,pickupNotes,logLine} from './journal.js?v=48'
+import {setupJournal,overflowLog,pickupNotes,logLine} from './journal.js?v=50'
 import {createSound} from './audio.js?v=60'
 import {frameLoop} from './frames.js'
 import {roomSize,roomBackground} from './room-view.js'
-import {facility} from './map.js?v=46'
+import {facility} from './map.js?v=47'
 import {statistics} from './performance.js?v=52'
 import {upgradePlan,RELAY,nextRelay,unlocked,belowStation,trainingEffect,hasVacancy,workingAt} from './lab.js?v=63'
-import {guide} from './guide.js?v=32'
+import {guide} from './guide.js?v=34'
 import {badge,aiChip,instrument,bufferGauge} from './display.js?v=6'
 import {sockets,slotPanel} from './slots.js?v=3'
 import {maxSlots,staffing,artifactSpeed,lateGrowth,reserveLimit,reserveCount,reserveFull} from './lab.js?v=63'
@@ -21,11 +22,11 @@ import {production,target as supplyTarget} from './grid.js?v=24'
 import {modules,price,tuition,hire,ARTIFACT,stage,canSell,quote,stats,trainingPlan,workerRank} from './lab.js?v=63'
 import {column,machineArt} from './machines.js?v=4'
 import {sheet} from './sheets.js?v=3'
-import {dischargeValue,salary,payroll,machineAI,passInterval,passLifetime,passAge,eligibleShift,shiftCount,passOffers,shiftOffer,activeShift,rarities} from './economy/model.mjs?v=23'
+import {salary,payroll,machineAI,passInterval,passLifetime,passAge,eligibleShift,shiftCount,passOffers,shiftOffer,activeShift,rarities} from './economy/model.mjs?v=23'
 import {station,tapCooldown,overtimeInfo} from './economy/play.mjs?v=24'
 import {courseQuote} from './lab.js?v=63'
 import {backup,readBackup} from './backup.js?v=4'
-import {clearance,clearanceTip,clearanceCard,effect,mentorTip,describeStation,stationNumbers,stationControls,refreshStation,loadReport} from './shift.js?v=30'
+import {clearance,clearanceTip,clearanceCard,effect,mentorTip,abilityTip,stationTooltip,describeStation,stationNumbers,stationControls,refreshStation,loadReport} from './shift.js?v=50'
 window.shiftStartup?.('modules ready',{locale})
 const $=id=>document.getElementById(id)
 const room=$('room'),ctx=room.getContext('2d'),cursor=$('cursor'),hand=cursor.getContext('2d')
@@ -46,7 +47,9 @@ const controls=[...modules,['artifact',0,600,390]].map(([key,,x,y],i)=>{
  b.dataset.station=i
  b.setAttribute('aria-controls','popup')
  b.setAttribute('aria-label',tr('controlsFor',{name:tr(key)}))
- const [dx,dy]=i===ARTIFACT?[81,41]:key==='resonance'?[69,72]:key==='cooler'?[-69,72]:[x>=600?75:-75,-42]
+ const bottomRow=key==='resonance'||key==='cooler'
+ const [dx,dy]=i===ARTIFACT?[81,41]:[x>=600?75:-75,bottomRow?'var(--bottom-gear)':-42]
+ if(bottomRow)b.classList.add('bottomGear')
  b.style.left='calc('+x/12+'% + '+dx+' * var(--unit))'
  b.style.top='calc('+y/8+'% + '+dy+' * var(--unit))'
  b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8 1h4v3l2 1 2-2 2 2-2 2 1 1h2v4h-2l-1 2 2 2-2 2-2-2-2 1v2H8v-2l-2-1-2 2-2-2 2-2-1-2H1V8h2l1-1-2-2 2-2 2 2 2-1zM8 7h4v1h1v4h-1v1H8v-1H7V8h1z"/></svg>'
@@ -304,13 +307,12 @@ const sound=createSound(e=>{console.warn(e);journal.notice(tr('audioError'))})
 const play=sound.play
 function audioLabel(){
  for(const [id,enabled] of [['sound',!sound.muted],['music',!sound.musicOff]]){
-  $(id).textContent=tr(id)
   $(id).setAttribute('aria-pressed',String(enabled))
  }
 }
 $('sound').onclick=()=>{sound.toggleEffects();audioLabel()}
 $('music').onclick=()=>{sound.toggleMusic();audioLabel()}
-for(const id of ['sound','music','reset'])$(id).title=tr(id+'Tip')
+$('reset').title=tr('resetTip')
 audioLabel()
 const menu=$('settings')
 $('languageLabel').textContent=tr('language')
@@ -339,7 +341,17 @@ function confirmReset(confirming){
 }
 $('globalMenu').disabled=false
 $('globalMenu').onclick=()=>{confirmReset(false);$('saveMessage').textContent='';menu.showModal()}
-for(const id of ['exportSave','importSave'])$(id).textContent=tr(id)
+for(const id of ['sound','music','exportSave','importSave']){
+ const b=$(id)
+ actionKey(b,id,tr(id),tr(id.endsWith('Save')?id+'Label':id))
+ const hint=document.createElement('span')
+ hint.className='keyHelp'
+ hint.id=id+'Help'
+ hint.role='tooltip'
+ hint.textContent=tr(id+'Tip')
+ b.setAttribute('aria-describedby',hint.id)
+ b.parentElement.append(hint)
+}
 $('exportSave').onclick=()=>{
  try{
   const file=backup(s,JSON.parse(localStorage.getItem(key+'.guide')||'[]'))
@@ -494,6 +506,7 @@ new ResizeObserver(([{contentRect:{width,height}}])=>{
  const unit=width/size.w
  badgeScale=Math.max(1,Math.min(1.65,680/(1200*unit)))
  room.parentElement.style.setProperty('--unit',unit+'px')
+ room.parentElement.style.setProperty('--bottom-gear',height>=500&&!matchMedia('(orientation:portrait)').matches?'-62':'72')
  if(room.width!==size.w||room.height!==size.h){
   room.width=size.w;room.height=size.h
   sx=size.sx;sy=size.sy
@@ -669,7 +682,7 @@ function portrait(w){
 }
 const dashboard=statistics(engine,{
  name,story,overtimeTip,plate:levelPlate,
- explain,stationInfo:i=>stationInfo(i,true),
+ explain,stationInfo,
  actions(up,train,i,n){
   const title=tr(i===ARTIFACT?'artifact':modules[i][0])
   const b=stationUpgrade(up,i)
@@ -799,12 +812,7 @@ engine.onmessage=({data})=>{
   $('handover').disabled=false
   if(result){
    show(entry=logLine('handedOver'))
-   const note=document.createElement('button')
-   note.id='commissioned'
-   note.textContent=tr('commissioned')
-   note.onclick=()=>note.remove()
-   $('sitePlan').append(note)
-   setTimeout(()=>note.remove(),12000)
+   assistant.handover($('sitePlan'))
   }
   else renderReport()
  }
@@ -937,6 +945,10 @@ function button(parent,text,fn,cls='',cost=0){
 }
 function refresh(){
  refreshStation(s,focus)
+ if(focus===6&&activePage===1){
+  const detail=pop.querySelector('.breakdown small')
+  if(detail)renderTip(detail,[...describe(6),tr('capacitorDetails'),inventionStory(6)])
+ }
  for(const b of document.querySelectorAll('[data-cost]')){
   const disabled=+b.dataset.cost>s.money||b.dataset.count==='0'
   if(b.disabled!==disabled)b.disabled=disabled
@@ -971,7 +983,7 @@ $('handover').onclick=()=>{
  send('handover')
 }
 function updateView(){
- $('commissioned')?.remove()
+ if(!s.overview)assistant.enterRoom()
  sound.setRoom(s.overview?'map':'artifact')
  headerSell.hidden=!!s.overview
  if(!s.handedOver)return
@@ -1295,16 +1307,33 @@ function positionPopup(gear,nav){
  const gap=6,offset=anchor.width/2+gap
  const panelWidth=pop.offsetWidth
  const right=x+offset,left=x-offset-panelWidth
- const beside=!mobile&&(right+panelWidth<=width||left>=0)
- const placeRight=left<0||(right+panelWidth<=width&&x<width/2)
- const start=mobile?(width-panelWidth)/2:beside?(placeRight?right:left):x-panelWidth/2
  const head=nav.offsetTop+nav.offsetHeight/2
- const preferred=beside?y-head:y+anchor.height/2+gap
- const space=mobile?Math.min(340,height*.5):265
- const top=Math.max(4,Math.min(preferred,height-space-4))
+ const lower=!mobile&&gear.classList.contains('bottomGear')
+ const openUp=lower&&height>=500
+ const above=y-anchor.height/2-gap
+ const below=y+anchor.height/2+gap
+ const capacity=Math.min(460,height-8)
+ const beside=!mobile&&(right+panelWidth<=width||left>=0)
+ // Fit the rendered panel above the bottom-row gear when space permits.
+ let start=(width-panelWidth)/2,preferred=below,limit=height-4
+ if(openUp){
+  start=x>width/2?x-panelWidth*.33:x-panelWidth*.67
+  pop.style.maxHeight=Math.min(capacity,above-4)+'px'
+  preferred=above-pop.offsetHeight
+  limit=above
+ }else if(beside){
+  const fitsRight=right+panelWidth<=width
+  const preferRight=lower?x>width/2:x<width/2
+  start=left<0||(fitsRight&&preferRight)?right:left
+  preferred=y-head
+ }else if(!mobile){
+  start=x-panelWidth/2
+  if(above>height-below&&above>=300)limit=above
+ }
+ const top=openUp?preferred:Math.max(4,Math.min(preferred,limit-capacity))
  pop.style.left=Math.max(0,Math.min(start,width-panelWidth))+'px'
  pop.style.top=top+'px'
- pop.style.maxHeight=Math.min(410,height-top-4)+'px'
+ if(!openUp)pop.style.maxHeight=Math.min(capacity,limit-top)+'px'
 }
 let tabStation=-1,activePage=0
 function openPersonnel(job,id){
@@ -1385,7 +1414,7 @@ function popup(operatorId){
  }
  breakdown.className='breakdown'
  const detail=document.createElement('small')
- renderTip(detail,[...describe(i),tr(title+'Tip'),inventionStory(i)])
+ renderTip(detail,[...describe(i),tr(i===6?'capacitorDetails':title+'Tip'),inventionStory(i)])
  breakdown.append(detail)
  crew.className='personActions'
  if(team.length)trainingButton(crew,i)
@@ -1414,6 +1443,7 @@ function popup(operatorId){
   crew.append(group)
   const release=button(group,tr('handoff'),()=>returnViaDoor(team[0],true))
   release.id='handoff'
+  actionKey(release,'handoff',tr('handoff'),tr('handoffLabel'))
   release.dataset.count=reserveFull(s)||team[0].running||team[0].held?'0':'1'
  }
  function selectPage(j){
@@ -1427,9 +1457,9 @@ function popup(operatorId){
   })
  }
  selectPage(activePage)
+ refresh()
  positionPopup(controls[i],nav)
  pages[activePage].scrollTop=scroll
- refresh()
  if(operatorId!==undefined){
   const row=crew.querySelector('[data-worker="'+operatorId+'"]')?.closest('.workerCard')
   if(row){
@@ -1505,13 +1535,8 @@ function stationShifts(i){
   return rows.length?[line('person',name(w)),...rows]:[]
  })
 }
-function stationInfo(i,compactTeam=false){
- const [title,...detail]=describe(i,compactTeam)
- const n=i===6?Math.floor(dischargeValue(s.model)):i===5?(s.model.q[3]>=5?8:3):m.levels[i]
- const click=i!==ARTIFACT&&!compactTeam&&m.levels[i]?line('bonus',tr('tap'+i,{n})):null
- const cooldown=i!==ARTIFACT&&tapCooldown(s.model,i)
- const wait=cooldown&&line('warning',tr('tapCooldown',{left:(cooldown.left/10).toFixed(1),total:(cooldown.total/10).toFixed(1)}))
- return [title,{slots:staffing(s,i)},wait,click,...stationShifts(i),...detail,tr(i===ARTIFACT?'artifactTip':modules[i][0]+'Tip'),inventionStory(i)]
+function stationInfo(i){
+ return stationTooltip(s,m,i,stationShifts(i))
 }
 function explain(el){
  if(el.closest('#courseMode'))return [line('title',tr(courses?'courseMode':'singleMode')),tr('courseTip')]
@@ -1527,19 +1552,18 @@ function explain(el){
  }
  const mentor=el.closest('[data-mentor]')
  if(mentor)return mentorTip(s,m,Number(mentor.dataset.mentor))
- const toggle=el.closest('[data-ability][aria-pressed]')
- if(toggle)return [line('title',toggle.textContent),tr(toggle.dataset.ability+'Toggle')]
- if(focus>=0&&el.closest('[data-ability]'))return tr(modules[focus][0]+'Tip')
+ const ability=el.closest('[data-ability]')
+ if(focus>=0&&ability)return abilityTip(s,ability.dataset.ability)
  const preview=el.closest('#clearance')
  if(preview)return preview.open?'':clearanceTip(s,Number(preview.dataset.next))
  if(el.closest('#statistics'))return tr(s.overview?'facilityStatsTip':'statsTip')
+ if(el.closest('#guide'))return tr(el.closest('button')?'dismissGuide':'guideTip')
  if(el.closest('#sitePlan'))return facilityView.explain(el)
  if(el.closest('#facilityMap,#labDoor'))return [line('title',tr('mapButton')),tr(s.overview?'enterTip':'mapTip')]
  if(el===pickup)return tr(pickup.dataset.kind+'Tip',{n:amount(m.nominal,pickup.share),sum:money(amount(m.nominal,pickup.share))})
  if(el.closest('#popup [role=tab]'))return tr(el.closest('button').id+'Tip')
  if(el.closest('.slotPanel'))return tr('slotLegend')
  if(el.closest('#supply'))return [line('title',loadSummary(forecast)),tr('supplyTip',{n:supplyTarget})]
- if(el.closest('#guide'))return tr(el.closest('button')?'dismissGuide':'guideTip')
  const p=workerAt({clientX:pointer.x,clientY:pointer.y})
  const b=el.closest('button')??el.closest('.upgradeRow')?.querySelector('button')
  if(b?.dataset.station!==undefined)return [line('title',b.getAttribute('aria-label')),{slots:staffing(s,+b.dataset.station)},tr('controlTip')]
@@ -1619,7 +1643,7 @@ function explain(el){
    const after=stats({...s,levels,crew})
    const ai=machineAI(n)
    const working=!ai&&machineAI(n+1)&&!m.levels[i]?[]:compareModule(i,m,after)
-   return [upgradeTip,trainingTip,...stationShifts(i),tr(modules[i][0]+'Tip'),ai&&change(tr('aiLabel'),ai,machineAI(n+1)),...working,line('base',tr('atRated')),...compareModule(i,{levels:s.levels},{levels}),late(n),priceTip]
+   return [upgradeTip,i===6&&n===9&&line('bonus',tr('dischargeUnlock')),trainingTip,...stationShifts(i),tr(i===6&&n>=9?'capacitorDetails':modules[i][0]+'Tip'),ai&&change(tr('aiLabel'),ai,machineAI(n+1)),...working,line('base',tr('atRated')),...compareModule(i,{levels:s.levels},{levels}),late(n),priceTip]
   }
  }
  if(el.closest('strong,.meter'))return [line('title',number(s.energy)+' / '+number(m.max)),m.auto?tr(m.sellerAdjustment>0?'surplusPremiumTip':m.sellerAdjustment===0?'noFeeTip':'overflowTip',{n:Math.abs(m.sellerAdjustment)}):tr('energyTip')]
@@ -1632,21 +1656,60 @@ function explain(el){
  if(el.closest('#list'))return activeTab==='upgrades'?tr('upgradesTip'):activeTab==='staff'?tr(el.closest('#duty')?'dutyTip':reserveFull(s)?'reserveFull':'reserveTip',{max:reserveLimit}):tr(s.started?'shopTip':'goal')
  return ''
 }
+// On touch, holding an action shows its effect without committing it.
+let helpTimer,helpKey,heldKey
+function clearActionHelp(){
+ clearTimeout(helpTimer)
+ if(helpKey){tip.hidden=true;tip.classList.remove('heldHelp')}
+ helpKey=null
+}
+pop.addEventListener('pointerdown',e=>{
+ clearActionHelp()
+ heldKey=null
+ const b=e.target.closest('.actionKey')?.querySelector('button')
+ if(!b||e.pointerType!=='touch')return
+ const {clientX:x,clientY:y}=e
+ helpTimer=setTimeout(()=>{
+  if(!b.isConnected||pop.hidden)return
+  heldKey=helpKey=b
+  renderTip(tip,explain(b))
+  tip.classList.add('heldHelp')
+  tip.hidden=false
+  tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-4,x-tip.offsetWidth/2))+'px'
+  tip.style.top=Math.max(4,y-tip.offsetHeight-42)+'px'
+ },420)
+})
+for(const name of ['pointercancel','pointerup'])document.addEventListener(name,clearActionHelp,true)
+pop.addEventListener('click',e=>{
+ if(heldKey&&heldKey.contains(e.target)&&e.detail){
+  e.preventDefault()
+  e.stopPropagation()
+ }
+ heldKey=null
+},true)
 function updateTip(t){
+ if(helpKey)return
  if(chooser.open||down||drag||dashboard.dialog.open||report.open||menu.open||$('journal').open||!document.body.classList.contains('ready')){tip.hidden=true;tipTarget='';return}
  if(t-lastTip<75)return
  lastTip=t
- const el=document.elementFromPoint(pointer.x,pointer.y)
+ const keyboard=pop.querySelector('.actionKey button:focus-visible')
+ const el=keyboard??document.elementFromPoint(pointer.x,pointer.y)
  if(!el){tip.hidden=true;return}
  roomWorker=el===room?workerAt({clientX:pointer.x,clientY:pointer.y})?.id:undefined
  // Currency updates replace inline icons. The owning control remains hovered.
  const target=el===room?'room'+hover+'/'+roomWorker:el.closest('#cash,button')??el
  if(target!==tipTarget){tipTarget=target;tipStart=t;tip.hidden=true}
  if(t-tipStart<350)return
- const text=explain(el)
+ const text=explain(el.closest('.actionKey')?.querySelector('button')??el)
  tip.hidden=!text
  if(!text)return
  renderTip(tip,text)
+ if(keyboard){
+  const rect=keyboard.getBoundingClientRect()
+  tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-6,rect.left))+'px'
+  tip.style.top=Math.max(6,rect.top-tip.offsetHeight-6)+'px'
+  return
+ }
  const card=el.closest('#clearance')?.getBoundingClientRect()
  const left=card&&card.left>tip.offsetWidth+18?card.left-tip.offsetWidth-12:pointer.x+24
  tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-8,left))+'px'
@@ -1979,6 +2042,7 @@ function draw(t){
  if(t-lastScene<step-.5)return
  lastScene=t
  updateTip(t)
+ assistant.animate(t)
  if(s.overview){
   // Finish only outstanding walks. The hidden room never needs a canvas pass.
   for(const [id,run] of runs){
@@ -1994,7 +2058,6 @@ function draw(t){
   return
  }
  updateLoot(t)
- assistant.animate(t)
  const f=Math.floor(t/145)%4, pulse=Math.sin(t/430)
  ctx.setTransform(1,0,0,1,0,0)
  ctx.drawImage(scene,0,0)

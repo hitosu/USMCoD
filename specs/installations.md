@@ -33,6 +33,8 @@ Each column gives one **working stage** before human bonuses, except for the Mon
 
 ### Monolith of Day Zero
 
+Radiocarbon dating shows the monolith will be manufactured 46 years from now. Procurement has already received the invoice.
+
 The artifact is the only source of ordinary clicks. Support installations cannot replace its people. Player clicks work without staff. Each operator produces 1 + 0.3 × (P − 1) clicks/s before the following modifiers.
 
 - **P3 — pair.** With at least two people on the cube, each qualifying worker gains 10% speed.
@@ -43,7 +45,7 @@ The artifact is the only source of ordinary clicks. Support installations cannot
 
 ### Volskaya Battery
 
-Vera Volskaya sealed a thunderstorm in a safe. Accounting discovered a full safe could sell for more than its contents.
+Vera Volskaya locked a thunderstorm in a safe. The first inventory ended when the same bolt of lightning struck the accountant twice.
 
 Each working Battery stage covers one active Monolith operator, fastest first. Capacity is the larger of 20 + table addition × (1 + b) and five seconds of the covered workers’ combined automatic output at cool yield plus baseline extraction, rounded up. Buying a slot or adding a slower worker cannot dilute coverage. The starting store holds 20. After S10 the table addition grows by 20% per stage.
 
@@ -56,7 +58,7 @@ A normal sale empties the store at one coin per E. A qualifying full sale adds 5
 
 ### Mori Amplifier
 
-Akira Mori tried to hear the cube whisper. Its first word blew the fuses. The second still powers the emergency lights.
+Akira Mori wanted to hear what the Monolith was whispering. The first word blew every fuse on the floor. The second still powers the emergency lights.
 
 Add S E to each manual and automatic click before pulse multiplication. An S3 Amplifier makes a plain click worth 4 E. Heat changes the added part only. At 100 heat the Amplifier shuts down until heat reaches zero. During shutdown Monolith clicks and new Capacitor layers use the unamplified click value, even during a cold lock. No heat accumulates. Each second removes 5 points plus the Cooler stage. The automatic valve stays closed during recovery. Clicking the Amplifier immediately removes up to **10 heat points** without consuming charge or putting the automatic valve on cooldown.
 
@@ -67,7 +69,7 @@ Add S E to each manual and automatic click before pulse multiplication. An S3 Am
 
 ### Gross Auto-seller
 
-Felix Gross found a buyer on the other side of a socket. Engineers eventually found his commission dial.
+Felix Gross designed a system to sell surplus energy with minimal human involvement. The only person it needed was the holder of the account that received the commission.
 
 Only fresh surplus reaching the outlet is sold. The machine never empties the Battery by itself. Through S10 use the table above. From S10 onward, the signed price adjustment in percentage points is S − 20. S20 sells at face value, S21 pays a 1% premium and each subsequent stage adds one more percentage point. Display zero as no fee and positive adjustments as premiums. Manual sales are unaffected. Net coins per E = (1 + adjustment / 100) × (1 + b) × (1 + 0.05 × min(10, Battery stage)), before contracts and block payments. This formula can exceed one coin per E. Stored fractions are retained.
 
@@ -78,7 +80,7 @@ Only fresh surplus reaching the outlet is sold. The machine never empties the Ba
 
 ### Kovács Cooler and the heat budget
 
-Kovács patented a way to freeze a running experiment. Legal tried it on his pension.
+Kovács designed a cooling system for the Amplifier. Accounting borrowed the prototype to freeze his salary.
 
 Settle heat and cooling together once per second. During uninterrupted automatic production the entire team generates one point per Amplifier stage per second. Each effective player click adds 0.25. Subtract one point per working Cooler stage per second. Equal active stages hold steady without player input. An S2 Amplifier and S1 Cooler generate a positive difference of one before mitigation. No generation gives one additional point of passive cooling.
 
@@ -91,7 +93,7 @@ Multiply a positive difference by (1 − 0.5 × insulated speed share) × (1 −
 
 ### Rivera Resonator
 
-Alma Rivera heard something answer every fifth knock. She asked for an interpreter. The institute sent a generator.
+Alma Rivera sustained record output for six seconds. The planning department had time to make it the new quota.
 
 Accumulate 100 effective clicks. Click the machine to multiply the entire click yield for six seconds. Recovery begins after the pulse and lasts 10 × (1 − b) seconds, rounded up to a tenth. Above S10 add 0.1 to the multiplier per stage.
 
@@ -102,26 +104,28 @@ Accumulate 100 effective clicks. Click the machine to multiply the entire click 
 
 ### Chen Capacitor
 
-Lin Chen discovered that a half-full Battery could drain nearby appliances. The ethics board drew the line at pacemakers.
+Lin Chen proved that energy could be stored almost indefinitely. The rest of the proof was found in the next building.
 
 Add one layer every second of operation. Stop at ten layers. With C as stored energy, the next layer adds the current value of one full Monolith click (including heat and pulse effects) plus C × g. No actual click or battery withdrawal is required. The first layer has C = 0.
 
     g = (0.12 + 0.02 × min(10, Monolith H) + 0.02 × min(10, Capacitor S)) × (1 + b)
 
-Click to transfer the accumulated energy at any time. A full stack gives ×1.5. Clear the layers on discharge. At installed level 10 and above, discharge automatically when full. Use the usual Battery, buffer and surplus sale rules. Retain the charge if all storage is full with no buyer. Pause freezes progress.
+Click to transfer the accumulated energy at any time. A full stack gives ×1.5. Show the current discharge and estimated full discharge separately. Project the remaining layers from the current partial charge with automatic actions only. Include the 50% bonus once and divide the unrounded full batch by the entire ten-second cycle to show average E/s. This estimate excludes delays between manual releases and does not add to live output. Clear the layers on discharge. At installed level 10 and above, discharge automatically when full. Use the usual Battery, Stabilizer buffer and surplus sale rules. Retain the charge if all storage is full with no buyer. Pause freezes progress.
 
 ### Kessler Extractor
+
+Kessler learned to draw energy from the Monolith without touching it. His patent bears six fingerprints.
 
 The Extractor produces 16 × Monolith H × Extractor S × (1 + b) E every second. It does not depend on clicks, pulse multipliers or heat. Clicking doubles extraction for four seconds with a 15-second cooldown. Overtime speeds up individual cycles. Manual overdrive and overtime do not qualify for the load test.
 
 ### Okafor Stabilizer
 
-Okafor built a bridge between power surges. The facility has charged a toll ever since.
+Okafor found a way to save energy for a rainy day. According to the supply department, it rains every Monday.
 
-Store surplus before sale, up to table capacity × (1 + b). Add 1,500 base E per stage beyond ten. The player can transfer Battery charge into the buffer. During a test, a shortfall draws displaced charge before applying the configured reserve policy.
+Store surplus before sale, up to table capacity × (1 + b). Add 1,500 base E per stage beyond ten. The player can transfer Battery charge into the Stabilizer buffer. During a test, a shortfall draws displaced charge before applying the configured reserve policy.
 
-- **Q3.** Choose Battery first or buffer first.
-- **Q7.** Optionally send pulse generation to the buffer first.
+- **Q3.** Choose which reserve to draw from first during a shortfall, the Battery or the Stabilizer buffer. This setting does not affect charging order.
+- **Q7.** Enable priority charging during a Resonator pulse. While the Resonator temporarily boosts energy per Monolith click, all incoming energy fills the Stabilizer buffer before the Battery. Outside the pulse or with this option off, the Battery fills first.
 - **Q10.** On non-deficit ticks, move spare charge above half charge into the buffer until it is at least one-quarter full, if enough energy exists.
 
 [Design index](README.md)

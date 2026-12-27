@@ -1,7 +1,7 @@
 export default {
  slotCount:'Operator slots',staffSpeed:'Operator speed',workRate:'Clicks/s',
  compareArm:'Automatic clicks/s',compareBattery:'Extra capacity',compareSale:'Full sale bonus',
- compareAmp:'Energy per click',compareWheel:'Auto speed',compareRes:'Every fifth click',
+ compareAmp:'Energy per click',compareWheel:'Auto speed',
  compareFee:'Overflow fee',compareCap:'Extra energy per click',compareRelay:'Staff ranks',
  atCurrent:'With current staff',atRated:'At matching rank',relayDiscount:'Upgrade discount',
  baseRank:'Permanent level',rankNow:"Level with bonuses",noGain:'Current operator limits output. Train or reassign to use the upgrade.',
@@ -49,8 +49,6 @@ export default {
  batteryTip:'Capacity scales with automatic output. Match the artifact level for at least 5 seconds from empty. Each working level adds 80 storage and 5% to full sales. Manual clicks and pickups charge faster.',
  ampTip:'Adds one energy per level to both manual and automatic clicks.',
  wheelTip:'Each level adds 50% of the combined base speed of the artifact worker and manipulator.',
- resonanceTip:'Every fifth productive click adds 10 energy per level. Manual and automatic clicks share the same counter.',
- capacitorTip:'If storage is at least half full before a click, it adds 6 energy per level. An active auto-seller sells the excess.',
  reserveTip:'Drop workers here to take them off duty. The reserve holds up to {max} workers, including those on their way back.',
  dutyTip:'Assigned operators. Drag a portrait to change stations or use the gear beside a workplace to manage it.',
  shopTip:'Hiring costs extra.',

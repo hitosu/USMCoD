@@ -141,13 +141,11 @@ aside>nav,#loadControl{flex:none}
 .reserveTrace figcaption{font-size:12px;margin-bottom:5px}
 .reserveTrace svg{width:100%;height:clamp(40px,10dvh,88px);display:block;
  background:linear-gradient(#20344b 1px,transparent 1px) 0 0/100% 25%,linear-gradient(90deg,#20344b 1px,transparent 1px) 0 0/10% 100%}
-#sitePlan #commissioned{position:absolute;left:50%;top:14%;translate:-50% 0;width:min(420px,90%);
- background:#122638;border:2px solid #78e5bb;box-shadow:0 6px 20px #000b;
- color:#e5fff3;padding:12px;line-height:1.4;font-size:clamp(11px,1.5vw,14px);z-index:3}
+#sitePlan #guide:not([hidden]){top:clamp(50px,10%,80px);bottom:auto;max-width:960px;margin-inline:auto;max-height:45%}
 @media(prefers-reduced-motion:no-preference){
  .reserveTrace svg{animation:probeTrace 2s linear}
- #sitePlan:has(#commissioned) #mapWorld{animation:revealFloor 1.2s ease-out}
- #sitePlan #commissioned{animation:showNotice 1.5s ease-out}
+ #sitePlan:has(#guide:not([hidden])) #mapWorld{animation:revealFloor 1.2s ease-out}
+ #sitePlan #guide:not([hidden]){animation:showNotice 1.5s ease-out}
  @keyframes probeTrace{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
  @keyframes revealFloor{from{clip-path:inset(58% 0 0 19%);filter:brightness(.6)}to{clip-path:inset(0);filter:brightness(1)}}
  @keyframes showNotice{0%,70%{opacity:0}100%{opacity:1}}
