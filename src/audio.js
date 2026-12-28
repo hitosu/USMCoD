@@ -7,9 +7,10 @@ const effects={
  extractor:['device',.04,.75,.6],capacitor:['pulse',.055,.66,.54],battery:['device',.4,1.42,.25],
  device:['device',.85,1,0],sell:['sell',1.2,1,0],stream:['stream',.085,1,0]
 }
+const clerkGain={notice:.42,startled:.55,scold:.64,stamp:.55}
 const stations=['extractor','battery','amp','wheel','resonance','stream','capacitor']
 export function createSound(error){
- let ctx,room='artifact',music,streamTimer
+ let ctx,room='artifact',music,streamTimer,pendingClerk
  let muted=localStorage.getItem('quiet')==='1'
  let musicOff=localStorage.getItem('musicOff')==='1'
  const buffers=new Map(),voices=new Map(),last=new Map()
@@ -49,12 +50,21 @@ export function createSound(error){
   music??=createScore(ctx,error)
   music(room,!musicOff&&!document.hidden)
  }
- function unlock(){
+ function clerk(cue){
+  pendingClerk=null
+  stop('clerk')
+  if(!cue||muted||document.hidden)return
+  if(!ctx){pendingClerk=cue;return}
+  start('clerk','assets/effects/clerk-'+cue+'.mp3',clerkGain[cue],1)
+ }
+ function unlock(event){
   if(!ctx){
    try{ctx=new AudioContext({latencyHint:'interactive'})}catch(e){error(e);return}
    for(const [file] of Object.values(effects))load('assets/effects/'+file+'.mp3')
+   for(const cue of Object.keys(clerkGain))load('assets/effects/clerk-'+cue+'.mp3')
   }
   if(ctx.state!=='running')ctx.resume().catch(error)
+  if(pendingClerk)clerk(event?.target?.closest?.('#guide button')?null:pendingClerk)
   score()
  }
  for(const event of ['pointerdown','keydown','touchend'])document.addEventListener(event,unlock,true)
@@ -84,6 +94,7 @@ export function createSound(error){
   source.stop(t+.16)
  }
  function silence(){
+  clerk(null)
   stop('denied')
   for(const key of Object.keys(effects))stop(key)
   clearTimeout(streamTimer)
@@ -105,7 +116,7 @@ export function createSound(error){
   start(key,'assets/effects/'+file+'.mp3',gain,pitch,key==='stream')
  }
  return {
-  play,lift,release,silence,get muted(){return muted},get musicOff(){return musicOff},
+  play,lift,release,silence,clerk,get muted(){return muted},get musicOff(){return musicOff},
   setRoom(id){if(room===id)return;silence();room=id;score()},
   toggleEffects(){muted=!muted;localStorage.setItem('quiet',+muted);silence();play('tap')},
   toggleMusic(){musicOff=!musicOff;localStorage.setItem('musicOff',+musicOff);score()},

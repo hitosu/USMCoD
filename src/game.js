@@ -1,5 +1,5 @@
 import {actionKey} from './action-icons.js'
-import {t as tr,locale,number,money,compact,language,saveLanguage} from './i18n.js?v=51'
+import {t as tr,locale,number,money,compact,language,saveLanguage} from './i18n.js?v=54'
 import {liftVoice} from './names.js?v=24'
 import {displayName as name} from './personnel-names.js'
 import {coins,coinHTML} from './coins.js?v=23'
@@ -7,14 +7,14 @@ import {drops,amount,spot,skipReward} from './rewards.js?v=25'
 import {swing,fastPull,missedDrop,followDrop,remainingWalk,door,atDoor} from './carry.js?v=53'
 import {obstacles,workplace} from './paths.js?v=4'
 import {line,change,renderTip} from './tooltip.js?v=24'
-import {setupJournal,overflowLog,pickupNotes,logLine} from './journal.js?v=50'
-import {createSound} from './audio.js?v=60'
+import {setupJournal,overflowLog,pickupNotes,logLine} from './journal.js?v=52'
+import {createSound} from './audio.js?v=61'
 import {frameLoop} from './frames.js'
 import {roomSize,roomBackground} from './room-view.js'
 import {facility} from './map.js?v=47'
 import {statistics} from './performance.js?v=54'
 import {upgradePlan,RELAY,nextRelay,unlocked,belowStation,trainingEffect,hasVacancy,workingAt} from './lab.js?v=63'
-import {guide} from './guide.js?v=34'
+import {guide} from './guide.js?v=37'
 import {badge,aiChip,instrument,bufferGauge} from './display.js?v=6'
 import {sockets,slotPanel} from './slots.js?v=3'
 import {maxSlots,staffing,artifactSpeed,lateGrowth,reserveLimit,reserveCount,reserveFull} from './lab.js?v=63'
@@ -493,7 +493,7 @@ function art(n){
 }
 const assistant=guide(key,clerk,poses,(text,topic)=>{
  if(!record(text,{topic}))journal.notice(tr('noSave'))
-})
+},sound.clerk)
 const backdrop=document.createElement('canvas')
 backdrop.width=1200;backdrop.height=800
 const background=backdrop.getContext('2d')
@@ -1557,7 +1557,8 @@ function explain(el){
  const preview=el.closest('#clearance')
  if(preview)return preview.open?'':clearanceTip(s,Number(preview.dataset.next))
  if(el.closest('#statistics'))return tr(s.overview?'facilityStatsTip':'statsTip')
- if(el.closest('#guide'))return tr(el.closest('button')?'dismissGuide':'guideTip')
+ if(el.closest('#clerkFace'))return tr('pokeClerk')
+ if(el.closest('#guide'))return tr(el.closest('.close')?'dismissGuide':'guideTip')
  if(el.closest('#sitePlan'))return facilityView.explain(el)
  if(el.closest('#facilityMap,#labDoor'))return [line('title',tr('mapButton')),tr(s.overview?'enterTip':'mapTip')]
  if(el===pickup)return tr(pickup.dataset.kind+'Tip',{n:amount(m.nominal,pickup.share),sum:money(amount(m.nominal,pickup.share))})

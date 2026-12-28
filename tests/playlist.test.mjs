@@ -63,7 +63,12 @@ test('Two streaming players overlap all three transitions and resume on visibili
  ])
  assert.equal(urls[0],urls[3])
  assert.ok(urls.every(u=>existsSync(new URL('../'+u,import.meta.url))))
- assert.equal(new Set(requests).size,8)
+ assert.equal(new Set(requests).size,12)
+ for(const cue of ['notice','startled','scold','stamp']){
+  const file='assets/effects/clerk-'+cue+'.mp3'
+  assert.equal(requests.filter(u=>u===file).length,1)
+  assert.ok(existsSync(new URL('../sources/effects/clerk-'+cue+'.flac',import.meta.url)))
+ }
  assert.ok(requests.every(u=>u.startsWith('assets/effects/')&&u.endsWith('.mp3')&&existsSync(new URL('../'+u,import.meta.url))))
  document.hidden=true
  events.visibilitychange()

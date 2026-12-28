@@ -1,5 +1,5 @@
 import {coins} from './coins.js?v=23'
-import {t,locale,language,formatMessage} from './i18n.js?v=49'
+import {t,locale,language,formatMessage} from './i18n.js?v=54'
 import {entries} from '../locales/journal.js?v=3'
 import {journalNames} from './personnel-names.js'
 const limit=100
@@ -76,7 +76,7 @@ export function journalBooks(storage,key){
  // Keep one copy of a briefing across reloads, including older plain-text entries.
  const seen=new Set()
  const room=historyFor(storage,key+'.journal',text=>{
-  if(!/^(CL-4RK|КЛ-4РК) · /.test(text))return true
+  if(!/^([CK]L-4RK|КЛ-4РК) · /.test(text))return true
   if(seen.has(text))return false
   seen.add(text)
   return true

@@ -4,7 +4,7 @@ A single-player incremental management game for browsers, with a top-down pixel-
 
 The player sees an isolated laboratory, a sealed door and a luminous cube. No one explains how large the building is. Radiocarbon dating places the manufacture of the **Monolith of Day Zero** 46 years in the future. Procurement already has the invoice.
 
-The player works for a secret institute studying anomalies. Corporate procedure makes impossible events sound routine. People have names, small personal disasters and valuable skills. Their employer treats them like movable equipment. CL-4RK, the animated Compliance assistant, explains one action at a time. The joke follows the instruction. A player must be able to act without deciphering the joke.
+The player works for a secret institute studying anomalies. Corporate procedure makes impossible events sound routine. People have names, small personal disasters and valuable skills. Their employer treats them like movable equipment. KL-4RK, the animated Compliance assistant, explains one action at a time. The joke follows the instruction. A player must be able to act without deciphering the joke.
 
 ### Design priorities
 

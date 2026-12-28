@@ -4,7 +4,7 @@
 <title>Ultimate Super Mega Clicker of Doom</title>
 <link rel="preload" href="assets/fonts/ibm-plex-mono-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles/style.css?v=30">
-<link rel="stylesheet" href="styles/console.css?v=51">
+<link rel="stylesheet" href="styles/console.css?v=52">
 <link rel="stylesheet" href="styles/performance.css?v=44">
 <link rel="stylesheet" href="styles/map.css?v=48">
 <link rel="stylesheet" href="styles/layout.css?v=15">
@@ -36,7 +36,7 @@
 </div>
 <section><canvas id="room" width="1200" height="800" tabindex="0"></canvas>
 <button id="labDoor" type="button" hidden aria-controls="sitePlan"></button>
-<div id="guide" hidden><canvas width="176" height="176"></canvas><div aria-live="polite"><b></b><p></p></div><button class="close">×</button></div>
+<div id="guide" hidden><button type="button" id="clerkFace"><canvas width="176" height="176"></canvas></button><div aria-live="polite"><b></b><p></p></div><button class="close">×</button></div>
 <div id="popup" hidden></div></section>
 <aside><nav role="tablist"><button role="tab" aria-controls="list" id="actions"></button><button role="tab" aria-controls="list" id="staff"></button><button role="tab" aria-controls="list" id="upgrades"></button></nav>
 <div class="sideScroll"><div id="list" role="tabpanel" tabindex="0"></div><div id="rail" aria-hidden="true" hidden><div></div></div></div><div id="bottom"></div>
@@ -107,4 +107,4 @@
  <h2 id="startupTitle"></h2><p></p><button type="button" class="gold"></button>
 </dialog>
 <script src="src/startup.js?v=2"></script>
-<script type="module" src="src/game.js?v=161"></script></html>
+<script type="module" src="src/game.js?v=165"></script></html>
