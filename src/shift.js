@@ -1,6 +1,6 @@
 import {actionKey} from './action-icons.js'
 import {displayName} from './personnel-names.js'
-import {t,money,compactMoney,number,compact,numberFormatter} from './i18n.js?v=57'
+import {t,money,compactMoney,number,compact,numberFormatter} from './i18n.js?v=58'
 import {line,change,renderTip} from './tooltip.js'
 import {modules,ARTIFACT,price,staffing,upgradePlan} from './lab.js?v=63'
 import {metrics,station,batteryTap,batteryDelay,tapCooldown,requirement,available,testRoom,salesQuote} from './economy/play.mjs?v=25'

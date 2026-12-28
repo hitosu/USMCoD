@@ -1,5 +1,5 @@
-import en from '../locales/en.js?v=13'
-import ru from '../locales/ru.js?v=13'
+import en from '../locales/en.js?v=14'
+import ru from '../locales/ru.js?v=14'
 import {shift} from '../locales/shift.js?v=48'
 const supported={en,ru}
 const preference='usmcod.language'

@@ -1,5 +1,5 @@
 import {actionKey} from './action-icons.js'
-import {t as tr,locale,number,money,compactMoney,compact,language,saveLanguage} from './i18n.js?v=57'
+import {t as tr,locale,number,money,compactMoney,compact,language,saveLanguage} from './i18n.js?v=58'
 import {liftVoice} from './names.js?v=24'
 import {displayName as name} from './personnel-names.js'
 import {coins,coinHTML} from './coins.js?v=23'
@@ -26,7 +26,7 @@ import {salary,payroll,machineAI,passInterval,passLifetime,passAge,eligibleShift
 import {station,tapCooldown,overtimeInfo} from './economy/play.mjs?v=25'
 import {courseQuote} from './lab.js?v=63'
 import {backup,readBackup} from './backup.js?v=4'
-import {clearance,clearanceTip,clearanceCard,effect,mentorTip,abilityTip,upgradeQuote,stationTooltip,operatorEffect,describeStation,stationNumbers,stationControls,refreshStation,loadReport} from './shift.js?v=54'
+import {clearance,clearanceTip,clearanceCard,effect,mentorTip,abilityTip,upgradeQuote,stationTooltip,operatorEffect,describeStation,stationNumbers,stationControls,refreshStation,loadReport} from './shift.js?v=55'
 window.shiftStartup?.('modules ready',{locale})
 const $=id=>document.getElementById(id)
 const room=$('room'),ctx=room.getContext('2d'),cursor=$('cursor'),hand=cursor.getContext('2d')

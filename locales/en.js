@@ -161,7 +161,7 @@ export default {
  stopped:'Offline', upgrade:'Upgrade → Lv. {next} · {sum}', release:'Return to reserve', click:'Click the artifact',
  arm:'Kramer Manipulator', armEffect:'{n} clicks/s',
  battery:'Volskaya Battery', batteryEffect:'+{n} capacity, +{bonus}% full sale',
- batteryStory:'Vera Volskaya locked a thunderstorm in a safe. The first inventory ended when the same bolt of lightning struck the accountant twice.',
+ batteryStory:'Vera Volskaya trapped a thunderstorm in an empty safe. Accounting discovered that a full safe sells for more than its contents.',
  amp:'Mori Amplifier', ampEffect:'+{n} per click',
  ampStory:'Akira Mori wanted to hear what the Monolith was whispering. The first word blew every fuse on the floor. The second still powers the emergency lights.',
  wheel:'Kovács Flywheel', wheelEffect:'+{n}% speed',
