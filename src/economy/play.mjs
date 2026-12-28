@@ -77,7 +77,9 @@ export function preview(s){
  return metrics(copy)
 }
 // Floor shortcuts never change automatic modes. Times are in simulation ticks.
-const tapDelays=[150,30,0,100,30,300,0,100,0]
+export const batteryTap=r=>Math.floor(r.max/10)
+export const batteryDelay=24
+const tapDelays=[150,batteryDelay*10,0,100,30,300,0,100,0]
 export function tapCooldown(r,i){
  if(!r.stage[station[i]])return null
  let until=r.tapReady?.[i]??0,total=tapDelays[i]
@@ -111,7 +113,7 @@ export function tapMachine(r,i){
    return gain?done('tapEnergy',Math.floor(gain)):{key:'tapFull'}
   }
   case 1:{
-   const gain=level
+   const gain=batteryTap(r)
    if(r.e>=r.max&&!r.net&&r.buf>=r.limit)return {key:'tapFull'}
    deposit(r,gain)
    r.made+=gain

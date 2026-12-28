@@ -1,9 +1,9 @@
 import {actionKey} from './action-icons.js'
 import {displayName} from './personnel-names.js'
-import {t,money,number,compact,numberFormatter} from './i18n.js?v=51'
+import {t,money,compactMoney,number,compact,numberFormatter} from './i18n.js?v=57'
 import {line,change,renderTip} from './tooltip.js'
-import {modules,ARTIFACT,price,staffing} from './lab.js?v=63'
-import {metrics,station,tapCooldown,requirement,available,testRoom,salesQuote} from './economy/play.mjs?v=24'
+import {modules,ARTIFACT,price,staffing,upgradePlan} from './lab.js?v=63'
+import {metrics,station,batteryTap,batteryDelay,tapCooldown,requirement,available,testRoom,salesQuote} from './economy/play.mjs?v=25'
 import {tick,layerLimit,sellerAdjustment,mentorSlots,mentorTargets,mentoredIds,configure,skillRanks,machineAI,capacity,heatPerLevel,heatPerClick,pulse,buffers,val,valvePower,blockBonus,extraction,layerGrowth,dischargeValue} from './economy/model.mjs?v=23'
 
 const fmt=numberFormatter({maximumFractionDigits:2,roundingMode:'floor'})
@@ -141,6 +141,11 @@ export function operatorEffect(i){
  return t(bonusKeys[i])
 }
 const progression=['extractSteps','batterySteps','ampSteps','coolSteps','pulseSteps',null,'capSteps',null,'bufferSteps']
+export function upgradeQuote(s,i,plan=upgradePlan(s,i,true)){
+ const {target,hardware,cost,training}=plan
+ const total=training.workers.length?' ('+t('withTraining',{sum:compactMoney(cost)})+')':''
+ return line('price',t('quickUpgrade',{next:target})+' · '+compactMoney(hardware)+total)
+}
 export function stationTooltip(s,m,i,shifts=[]){
  if(i===5)return sellerTooltip(s)
  const r=s.model,cube=i===ARTIFACT,key=cube?'artifact':modules[i][0]
@@ -176,7 +181,7 @@ export function stationTooltip(s,m,i,shifts=[]){
  if(i===4&&level>=5)rows.push(line('base',t(r.holdFire?'pulseHeld':'pulseRunning')))
  rows.push(slots,...shifts,line('note',t(progression[i]??key+'Tip',{n:extraction(1,r.h[0])})))
  const tap=i===6?(s.levels[i]>=10?'capAutoClick':'capClick'):'tap'+i
- rows.push(line('bonus',t(tap,{n:level})))
+ rows.push(line('bonus',t(tap,i===1?{n:number(batteryTap(r)),seconds:batteryDelay}:{n:level})))
  const timer=tapCooldown(r,i)
  if(timer&&!(i===4&&r.cells>=100&&r.ready>r.time))rows.push(line('warning',t('waitClick',{left:timer.left/10})))
  return [...rows,story]

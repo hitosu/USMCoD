@@ -103,8 +103,51 @@ export function instrument(g,frame,level,value,limit,small){
  g.restore()
 }
 
+// The glass walls vary slightly across the ten 192 x 209 sprite frames.
+const glassBounds=[
+ [58,132,78,136],[58,132,81,137],[56,132,77,134],[57,133,78,137],[54,132,78,137],
+ [58,134,79,137],[61,130,80,137],[58,134,78,137],[53,133,79,137],[56,133,79,137]
+]
+export function capacitorGlass(g,level,idle,live,layers,online){
+ const [left,right,top,bottom]=glassBounds[level-1]
+ const surface=Math.round(bottom-(bottom-top)*layers/10)
+ g.save()
+ g.beginPath()
+ g.rect(left,top,right-left,bottom-top)
+ g.clip()
+ if(layers<10){
+  g.drawImage(idle,0,0)
+  if(layers){
+   g.beginPath()
+   g.rect(left,surface,right-left,bottom-surface)
+   g.clip()
+   g.drawImage(live,0,0)
+   g.fillStyle='#5affec77'
+   g.fillRect(left,surface,right-left,bottom-surface)
+   g.fillStyle='#daffff'
+   g.fillRect(left,surface,right-left,3)
+  }
+ }else{
+  g.drawImage(live,0,0)
+  if(online){
+   g.translate((left+right)/2,(top+bottom)/2)
+   g.fillStyle='#ffdf50'
+   g.strokeStyle='#19101b'
+   g.lineJoin='round'
+   g.lineWidth=6
+   g.beginPath()
+   g.moveTo(2,-24);g.lineTo(-17,4);g.lineTo(-3,4)
+   g.lineTo(-8,24);g.lineTo(17,-6);g.lineTo(4,-6);g.lineTo(12,-24)
+   g.closePath()
+   g.stroke()
+   g.fill()
+  }
+ }
+ g.restore()
+}
+
 // Live ten-segment strip below the Stabilizer orb, above the rank display.
-export function bufferGauge(g,x,y,size,charge,capacity,badgeScale=1){
+export function bufferGauge(g,x,y,size,charge,capacity,badgeScale=1,ready=false){
  const fill=capacity>0?Math.max(0,Math.min(1,charge/capacity)):0
  const lit=fill===1?10:Math.floor(fill*10)
  g.save()
@@ -120,7 +163,7 @@ export function bufferGauge(g,x,y,size,charge,capacity,badgeScale=1){
  g.fill()
  g.stroke()
  for(let k=0;k<10;k++){
-  g.fillStyle=k<lit?'#74ffe3':'#263c50'
+  g.fillStyle=ready?'#ffdf50':k<lit?'#74ffe3':'#263c50'
   g.fillRect(k*10-49,-6,8,12)
  }
  g.restore()

@@ -1,5 +1,5 @@
 import {fresh,restore,act,stage,canSell} from './lab.js?v=63'
-import {action,advanceRoom,metrics,rebuild,sync,testRoom} from './economy/play.mjs?v=24'
+import {action,advanceRoom,metrics,rebuild,sync,testRoom} from './economy/play.mjs?v=25'
 import {amount,skipReward} from './rewards.js?v=25'
 import {machineAI,claimPass,skipPass,redeemPass,paydayMs,payroll,payStaff} from './economy/model.mjs?v=23'
 import {productionLog} from './production-log.js?v=4'

@@ -3,6 +3,28 @@ import assert from 'node:assert/strict'
 import {fresh,act,ARTIFACT,RELAY,upgradePlan,trainingPlan,tuition,relayBonus} from '../src/lab.js'
 import {rebuild} from '../src/economy/play.mjs'
 import {briefingDue} from '../src/grid.js'
+import {upgradeQuote} from '../src/shift.js'
+import {compactMoney} from '../src/i18n.js'
+
+test('upgrade tooltips quote hardware and the full Shift purchase, omitting redundant totals',()=>{
+ const s={...fresh(),started:true,artifactLevel:4,crew:[
+  {job:ARTIFACT,id:0,level:2},{job:ARTIFACT,id:1,level:4},{job:1,id:2,level:1},{job:-1,id:3,level:1}]}
+ s.levels[1]=2
+ rebuild(s)
+ for(const i of [ARTIFACT,1]){
+  const plan=upgradePlan(s,i,true)
+  const quote=upgradeQuote(s,i)
+  assert.equal(quote.role,'price')
+  assert.ok(quote.text.includes(compactMoney(plan.hardware)+' ('+compactMoney(plan.cost)+' with staff training)'))
+  for(const w of plan.training.workers)w.level=plan.target
+  assert.ok(!upgradeQuote(s,i).text.includes('('))
+ }
+})
+
+test('upgrade quotes abbreviate both prices and truncate to two decimal places',()=>{
+ const plan={target:10,hardware:1999,cost:1234567,training:{workers:[{}]}}
+ assert.ok(upgradeQuote(null,1,plan).text.endsWith('🪙1.99K (🪙1.23M with staff training)'))
+})
 
 test('the signal gains a rank every ten levels and the briefing accompanies Stabilizer clearance',()=>{
  assert.deepEqual([0,1,9,10,19,20].map(relayBonus),[0,1,1,2,2,3])

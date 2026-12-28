@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {fresh,configure,person,tick,dischargeValue} from '../src/economy/model.mjs'
-import {metrics} from '../src/economy/play.mjs'
+import {metrics,tapMachine} from '../src/economy/play.mjs'
 import {abilityTip,stationTooltip,sellerTooltip,capacitorForecast,describeStation,contractStatus,effect,stationValues,refreshStation} from '../src/shift.js'
 
 test('assignment can close the station before the next worker refresh',()=>{
@@ -160,4 +160,17 @@ test('buffer controls describe transfer, blocked states and both reserve priorit
  assert.match(help('charge'),/no energy/)
  assert.match(help('firstBattery'),/Battery first.*buffer first/)
  assert.match(help('firstBuffer'),/buffer first.*Battery first/)
+})
+
+test('battery taps scale with storage and a full store does not waste the cooldown',()=>{
+ const r=fresh()
+ r.h[1]=1
+ r.crew=[person(1,1)]
+ configure(r)
+ r.e=r.max
+ assert.equal(tapMachine(r,1).key,'tapFull')
+ r.e=0
+ assert.equal(tapMachine(r,1).n,10)
+ assert.equal(r.e,10)
+ assert.equal(tapMachine(r,1).key,'tapWait')
 })

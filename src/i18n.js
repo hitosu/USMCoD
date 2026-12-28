@@ -1,6 +1,6 @@
-import en from '../locales/en.js?v=12'
-import ru from '../locales/ru.js?v=12'
-import {shift} from '../locales/shift.js?v=47'
+import en from '../locales/en.js?v=13'
+import ru from '../locales/ru.js?v=13'
+import {shift} from '../locales/shift.js?v=48'
 const supported={en,ru}
 const preference='usmcod.language'
 let saved
@@ -19,6 +19,7 @@ export function numberFormatter(options){
 const numbers=numberFormatter()
 const plurals=new Intl.PluralRules(locale)
 const currency=numberFormatter({minimumFractionDigits:0,maximumFractionDigits:2,roundingMode:'trunc'})
+export const compactMoney=n=>'🪙'+compact(n)
 export const money=n=>'🪙'+currency(n)
 export const number=n=>numbers(n)
 const units=['','K','M','G','T','P','Ex','Z','Y','R','Q']

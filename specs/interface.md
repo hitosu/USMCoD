@@ -2,6 +2,8 @@
 
 ### Room view
 
+Fit helmets to the head in each pose. On the gray-haired operator with glasses, keep the visor above the glasses and the bun visible while running, pointing and being carried.
+
 - The header contains the institute logo, map access when available, charge and a segmented meter, a compact room-specific sell button, automatic E/s, shared coins and the statistics button at the far right. The logo opens language, independent sound and music switches, save export and import, and progress reset.
 - The room is the direct interaction surface. Click the cube or use Space to generate energy. From H2, holding the cube or Space repeats at four clicks per second. Each working machine has a manual action listed under Floor interactions. The gear toggles the station panel. A short click on an assigned person opens the Personnel tab and scrolls their row into view. Escape closes the panel or cancels a gesture.
 - **Equipment** shows status, working level, next upgrade, pause/resume and device controls. **Performance** explains output and modifiers. **Personnel** shows assigned people in rows, training, return controls and group training. When a post is free, show one dashed drop target instead of a vacancy button. Keep it visible when opening Personnel and dragging an operator. Hide group training when no operator is assigned. When assignment closes the panel, discard its controls. Subsequent worker updates must skip equipment readouts while the panel is closed or showing the Monolith. Keep tabs fixed when switching pages and scroll long content internally. Where space permits, the Resonator and Cooler gears sit at the upper outer corners. Open their panels 6 px above the gear using the rendered panel height. On short screens use the available room height.
@@ -66,7 +68,7 @@ Clicking a working installation uses its local action. Hover shows the effect an
 | Installation | Manual effect | Cooldown |
 |---|---|---|
 | Extractor | Double output for 4 seconds | 15 s |
-| Battery | Generate one E per working level | 3 s |
+| Battery | Add 10% of current capacity, rounded down | 24 s |
 | Amplifier | Remove ten percentage points of heat | None |
 | Cooler | Prevent new heat for two seconds | 10 s |
 | Resonator | Fire a ready pulse, otherwise add up to five charges | 3 s for charging |
@@ -106,7 +108,7 @@ In both languages, name the stat each operator changes in the station, training 
 
 Show the Monolith team milestones and add the four-clicks-per-second hold hint from installed level 2. Training previews list only newly unlocked abilities. The Cooler tooltip explains that stored cold absorbs extra heat. The Resonator bridge tooltip states the Battery deficit and charge required during a load test.
 
-Show the immediate effect of each upgrade. Show the fully staffed upgrade comparison only when the projected working level falls short of the new hardware level. In room statistics, show the operator’s name and current level together. Only show the rank breakdown when a modifier changes the level. The pulse button previews the next multiplier and duration, including every third extended pulse. The partial sale button explains eligibility for the full-charge premium. The load test tooltip states the one-hour forecast horizon.
+After onboarding, show the next level and hardware price on the Monolith, installation, gear, report and upgrade tooltips. Use the same compact coin format as the buttons for both prices, the training portion and the shortfall. Place the upgrade quote immediately before the origin story, or last when there is no story. When assigned operators need training, add the combined total in parentheses using the same quote as Shift-click. With Shift held, also show the training portion and headcount. Show the immediate effect of each upgrade. Show the fully staffed upgrade comparison only when the projected working level falls short of the new hardware level. In room statistics, show the operator’s name and current level together. Only show the rank breakdown when a modifier changes the level. The pulse button previews the next multiplier and duration, including every third extended pulse. The partial sale button explains eligibility for the full-charge premium. The load test tooltip states the one-hour forecast horizon.
 
 Group installation actions into a single row of 46 px square illuminated keys with distinct icons, short localized captions and accessible names. Hover, keyboard focus or a 420 ms touch hold on a station key opens action-specific help. A touch hold must not activate the key. Use the same key style for AI handoff and for sound, music, download and load in Settings. Keep explicit labels for destructive confirmations and include costs and targets on paid actions.
 

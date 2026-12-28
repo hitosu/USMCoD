@@ -49,6 +49,8 @@ Vera Volskaya locked a thunderstorm in a safe. The first inventory ended when th
 
 Each working Battery stage covers one active Monolith operator, fastest first. Capacity is the larger of 20 + table addition × (1 + b) and five seconds of the covered workers’ combined automatic output at cool yield plus baseline extraction, rounded up. Buying a slot or adding a slower worker cannot dilute coverage. The starting store holds 20. After S10 the table addition grows by 20% per stage.
 
+Click a working Battery to gain 10% of its current capacity, rounded down to whole E, once every 24 seconds. Route this through normal storage and surplus sales. If both stores are full and there is no buyer, leave the action ready. Manual charging contributes nothing to the sustained output forecast.
+
 A normal sale empties the store at one coin per E. A qualifying full sale adds 5% per S, capped at 50%. The premium applies only to the charge actually sold. The Stabilizer is separate.
 
 - **Q3.** A 95% charge qualifies as full.
@@ -109,6 +111,8 @@ Lin Chen proved that energy could be stored almost indefinitely. The rest of the
 Add one layer every second of operation. Stop at ten layers. With C as stored energy, the next layer adds the current value of one full Monolith click (including heat and pulse effects) plus C × g. No actual click or battery withdrawal is required. The first layer has C = 0.
 
     g = (0.12 + 0.02 × min(10, Monolith H) + 0.02 × min(10, Capacitor S)) × (1 + b)
+
+The glass fills from the bottom by one tenth per layer. Keep the segment strip on the lid above the glass, including while paused. At full charge on a working Capacitor, turn the strip gold and show a lightning bolt on the glass.
 
 Click to transfer the accumulated energy at any time. A full stack gives ×1.5. Show the current discharge and estimated full discharge separately. Project the remaining layers from the current partial charge with automatic actions only. Include the 50% bonus once and divide the unrounded full batch by the entire ten-second cycle to show average E/s. This estimate excludes delays between manual releases and does not add to live output. Clear the layers on discharge. At installed level 10 and above, discharge automatically when full. Use the usual Battery, Stabilizer buffer and surplus sale rules. Retain the charge if all storage is full with no buyer. Pause freezes progress.
 

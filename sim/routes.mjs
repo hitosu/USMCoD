@@ -1,5 +1,6 @@
 // Reproducible route search. Each policy buys from a frontier of independent
 // goals. Quotes, availability and free transfers are re-evaluated after each action.
+import {tapMachine} from '../src/economy/play.mjs'
 import {briefingDue,target} from "../src/grid.js"
 import {layerLimit,paydayMs,payStaff,fresh,configure,person,tick,sell,cost,probe,names,access,machineAI} from '../src/economy/model.mjs'
 import {schedule,amount,lifetime} from '../src/rewards.js'
@@ -176,6 +177,7 @@ export function play(policy,clicks,seed,p=prices,trace=false,override={}){
   if((t-start)%10===0)taps=0
   const effectiveClicks=response(taps+raw)-response(taps)
   taps+=raw
+  if(c.manual&&s.stage[1]&&t>=(s.tapReady?.[1]??0))tapMachine(s,1)
   if(c.manual&&s.extract&&t>=(s.boostReady??0)){s.boostEnd=t+40;s.boostReady=t+150}
   tick(s,effectiveClicks,c.manual,0,gift);carry%=10
   if((s.time-start)%(paydayMs/100)===0)payStaff(s)
